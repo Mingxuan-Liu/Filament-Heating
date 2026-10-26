@@ -40,34 +40,24 @@ checksums for the viewer code. These retained files have not been regenerated
 from the cleaned source copy. The PNG provenance describes the original
 four-image rendering campaign; only its four-field PNG is included here.
 
-## Rebuilding the presentation products
+## Rendering precomputed exports
 
-The Julia exporter uses the same `RECON_DATA_ROOT` and run-directory resolution
-as the analysis scripts. It needs the raw snapshot, its input deck, and the
-emissivity tables. A metadata-only plan for the latest eligible snapshot is:
+The included media can be played or hosted as supplied. Raw Hα/X-ray calculation
+and native-volume export are outside this distribution.
 
-```sh
-julia --startup-file=no --project=. paraview_export.jl 2048_eta3e-4 \
-  --stream out2 --out results/volume-2048 --stage plan
-```
+`render_steady_state.py` renders supplied precomputed VTK exports with ParaView's
+`pvbatch`, using `--export DIR` and `--products still` or `--products movie`.
+The native exports are not bundled; they are distinct from the coarse browser
+arrays in this directory. The renderer requires NumPy, Pillow, and Matplotlib
+in ParaView's Python; movie encoding requires ffmpeg with libx264. MPI rendering
+must not use `--symmetric`.
 
-Use an explicit `--snapshot /path/to/2048_eta3e-4.out2.00056.athdf` to pin the
-included viewer's state. The `pieces` and `finalize` stages produce native VTK
-pieces and browser data. `visualization/export_sequence.jl` instead pins a
-chronological sequence for a movie. Raw-data processing requires suitable memory
-and storage; one 1024³ export has 24 GiB of native field arrays before overlap.
-Use a fresh export directory with this source copy because existing export plans
-validate source hashes.
-
-Run `render_steady_state.py` with ParaView's `pvbatch`, using `--export DIR` and
-`--products still` or `--products movie`. The renderer requires NumPy, Pillow,
-and Matplotlib in ParaView's Python; movie encoding requires ffmpeg with libx264.
-MPI rendering must not use `--symmetric`. `visualization/package_web.py` packages
-the completed browser arrays, and `visualization/verify_volume_products.py`
-checks complete renderer output directories. The `scripts/volume_ffmpeg.sh`
-helper uses the pinned Julia FFmpeg library through `volume_julia.sh`; it expects
-the original `WORK`/`JULIA_ROOT` environment. An installed ffmpeg executable can
-be passed to the renderer directly with `--ffmpeg`.
+`visualization/package_web.py` packages precomputed browser arrays and verifies
+their checksums. `visualization/verify_volume_products.py` checks complete renderer
+output directories. The `scripts/volume_ffmpeg.sh` helper uses the pinned Julia
+FFmpeg library through `volume_julia.sh`; it expects the original `WORK`/`JULIA_ROOT`
+environment. An installed ffmpeg executable can be passed to the renderer directly
+with `--ffmpeg`.
 
 ## Sharing through GitHub
 

@@ -29,15 +29,15 @@ julia --startup-file=no --project=. -e 'using Pkg; Pkg.instantiate()'
 julia --startup-file=no --project=. test/runtests.jl
 ```
 
-The default tests use synthetic inputs and the small included Figure 11 archive.
-The separate `temperature_energetics_physics.jl` checks require run inputs and
-are not part of this default command. See [validation](docs/VALIDATION.md).
+The default tests use synthetic inputs. The separate
+`temperature_energetics_physics.jl` checks require run inputs and are not part of
+this default command.
 
 Figure rendering uses CairoMakie and the bundled fonts. Mechanical PDF checks
-also use Poppler (`pdfinfo`, `pdffonts`) and Python with Pillow. The optional
-emissivity-slice plot needs NumPy, SciPy, h5py, and Matplotlib. Native 3-D rendering
-needs ParaView's `pvbatch` Python and ffmpeg with H.264 support; opening the
-existing viewer or playing the movie needs neither Julia nor ParaView.
+also use Poppler (`pdfinfo`, `pdffonts`) and Python with Pillow. Rendering
+precomputed 3-D exports needs ParaView's `pvbatch` Python and ffmpeg with H.264
+support; opening the existing viewer or playing the movie needs neither Julia
+nor ParaView.
 
 ## Data and output locations
 
@@ -88,17 +88,6 @@ julia --startup-file=no --project=. production/make_all.jl \
   --stage plot --production --figs dissipation_convergence,numerical_dissipation
 ```
 
-Figure 11 can also be redrawn immediately from the small, immutable paper archive:
-
-```sh
-julia --startup-file=no --project=. scripts/render_paper_energetics.jl
-```
-
-This command checks the exact archive checksum and identity, preserves its original
-source hashes, and writes its numerical measurements under `results/`. See the
-[archive notes](reference/temperature_energetics/README.md). It does not perform
-a new reduction.
-
 With the complete paper caches installed under `production/cache/`, render the
 eleven figures handled by the main driver:
 
@@ -110,7 +99,8 @@ julia --startup-file=no --project=. -t auto production/make_all.jl \
 
 The default driver also offers `heating_correlation.pdf`, a supporting diagnostic
 that is not a numbered figure in this manuscript. Figure 11 has its separate
-entry point above; it is not part of the main driver's default build.
+entry point under “Reduce raw inputs” below; it is not part of the main driver's
+default build.
 
 | Paper figure | Output PDF | Source |
 |---|---|---|
@@ -179,11 +169,10 @@ the selected state must be 00050/time 5.0; later data would produce a new result
 The reducer streams bounded MeshBlock batches and merges additive powers,
 mass, and volume before forming ratios. It never averages states in time.
 
-Comment cleanup changes source-byte hashes. Use fresh campaign/export directories
+Comment cleanup changes source-byte hashes. Use fresh campaign directories
 for new work. Do not relabel old caches with new hashes. The normal energetics
-loader still rejects mismatched code; the checksummed paper-archive command is a
-separate, fixed-input replay. Other production caches have less comprehensive
-schema/input checks, so recompute them after scientific changes.
+loader rejects mismatched code and input hashes. Other production caches have
+less comprehensive schema/input checks, so recompute them after scientific changes.
 
 The copied Slurm scripts are examples from the owner's environment. They require
 the owner's `~/setup` files and allocations. The ApJ wrapper explicitly uses
@@ -196,28 +185,15 @@ limits or allocation availability.
 
 ## Measurements and supplementary analysis
 
-[The numerical-source map](docs/REPRODUCIBILITY.md) connects the manuscript's
-reported quantities to their arrays, estimators, and supporting scripts.
 `diagnosis.jl` is retained for RMS velocities and signed pressure-work measurements;
 `compare_spectrum.jl` supports the history tables and spectral comparisons.
 They share the production numerical kernels but generate diagnostic reports.
 
-The temperature-resolved archive report gives the exact instantaneous phase
-fractions and bin-integrated power ratios. `production/tools/conv_point.jl`
-prints remeasured history rows for review; it does not replace the frozen
+The Figure 11 reducer writes the instantaneous phase fractions and bin-integrated
+power ratios alongside its cache. `production/tools/conv_point.jl` prints
+remeasured history rows for review; it does not replace the frozen
 `CONVERGENCE_RUNS` table automatically. The numerical diffusivity thresholds in
 the paper are heuristic spectral comparisons, not an automated fit in this code.
-
-For the qualitative emissivity slice used in the discussion:
-
-```sh
-julia --startup-file=no --project=. scripts/export_emissivity_slice.jl 512_eta2e-3 10
-python3 scripts/plot_emissivity_slice.py
-```
-
-The default output is `results/emission/512_eta2e-3/slices/`. The required small
-emissivity tables are bundled. Regenerating them is optional and needs AtomDB
-3.0.9 through `tools/make_emissivity_tables.jl`; see [table generation](tools/README.md).
 
 The main scientific conventions are retained in the source: cooling uses
 `n_e n_H Λ`, heating uses the saved in-situ Ohmic/viscous fields, and the historical
@@ -247,21 +223,17 @@ download above; an ordinary repository MP4 link is not promised to render as an
 inline README player. A tagged GitHub Release can distribute the MP4 and a ZIP
 of the viewer. The prepared local checkout includes `dist/interactive.zip` for
 that purpose. See [media documentation](media/README.md) for verified asset
-identities, rendering commands, and GitHub's current hosting limits.
+identities, rendering commands for precomputed exports, and GitHub's hosting limits.
+The emission tables and tools for generating synthetic Hα fields are not included.
 
-## Provenance and licensing
+## Licensing
 
-This is a new repository, extracted from working revision
-`d7c1a3340934ff8ec5a7f50f3281b68f1a84109a` on 2026-10-26. It does not inherit
-the private repository's Git history. [Source provenance](docs/source_manifest.json)
-records original and cleaned file hashes; [validation](docs/VALIDATION.md) records
-the checks and limitations. The maintained problem generator and two historical
-audit reports are included because the energetics reducer hashes them as reference
-provenance. This is not a complete Athena++ simulation-source distribution.
+The original code is licensed under the [BSD 3-Clause License](LICENSE).
+It permits use, modification, and redistribution, including commercial use,
+provided the copyright and license notices are retained. The authors' names
+cannot be used to imply endorsement without permission.
 
-The authors have not yet selected a license for their original analysis code or
-media. Public visibility alone does not grant an open-source license. Bundled
-fonts retain their upstream license and copyright notices in `fonts/`; dependencies
-retain their own licenses. No paper DOI, release DOI, public repository URL, or
-data-download URL is asserted before publication. The manuscript's old repository
-link should be updated when the new repository is published.
+The Athena++-derived problem generator retains its copyright notice and
+[upstream BSD 3-Clause license](setups/LICENSE). Bundled fonts retain their
+[own licenses](fonts/README.md); dependencies retain theirs. The software license
+is separate from the license chosen for the manuscript on arXiv.

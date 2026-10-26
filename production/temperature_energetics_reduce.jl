@@ -256,9 +256,7 @@ function reduce_temperature_energetics_snapshot(run,snap;force=false,batch_block
         "sum_tolerance"=>2e-10,"domain_volume_relative_residual"=>volres,"history"=>te_history_validation(run,snap,data["primary"],params,hp))
     data["validation"]["history"]["status"]=="fail" && error("History/snapshot consistency failed: $(data["validation"]["history"])")
     sources=Dict("snapshot"=>source,"athinput"=>athinput_path(run),"cooling_table"=>find_cool_table(dir),
-        "maintained_pgen_reference_only"=>joinpath(REPO_ROOT,"setups","resistive_TI.cpp"),
-        "normalization_audit_reference_only"=>joinpath(REPO_ROOT,"reports","heating_normalization_audit_2026-09-22.md"),
-        "run_diagnostic_provenance"=>joinpath(REPO_ROOT,"reports","magnetic_work_2026-10-09.md"))
+        "maintained_pgen_reference_only"=>joinpath(REPO_ROOT,"setups","resistive_TI.cpp"))
     hfiles=filter(f->endswith(f,".hst"),readdir(dir));length(hfiles)==1 && (sources["history"]=joinpath(dir,only(hfiles)))
     hash_start=time_ns()
     source_records=Dict(k=>Dict("path"=>v,"sha256"=>te_sha(v),"bytes"=>filesize(v)) for (k,v) in sources)
@@ -276,8 +274,8 @@ function reduce_temperature_energetics_snapshot(run,snap;force=false,batch_block
         "nu_code"=>Float64(raw["nu_iso"]),"kappa_code"=>Float64(raw["kappa_iso"]),"dedt_code"=>hp.dedt,
         "unit_length_cgs"=>params.units.length_cgs,"unit_rho_cgs"=>params.units.rho_cgs,
         "unit_pressure_cgs"=>params.units.pres_cgs,"unit_time_cgs"=>params.units.time_cgs,
-        "source_provenance_limit"=>"Maintained-source diagnostic definitions and adopted heating correction; no per-run executable hash. 128 runtime log supports units/taper; 256 lacks runtime/build log. Correction source audit is not executable verification.",
-        "existing_provenance"=>"reports/magnetic_work_2026-10-09.md; reports/heating_normalization_audit_2026-09-22.md; REPORT.md A1/A2 concern another historical run and missing inventory, not these run identities",
+        "source_provenance_limit"=>"Saved heating and source definitions use maintained analysis conventions and this run's own inputs; solver executable identity remains unverified.",
+        "existing_provenance"=>"Current-snapshot independent sums and own-time history validation are in validation/.",
         "code_sha256"=>te_code_hash(),"created_utc"=>string(now(UTC)),"performance"=>performance,
         "sources"=>source_records)
     data["metadata"]=metadata

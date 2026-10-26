@@ -106,11 +106,6 @@ function temperature_energetics_latest(;run="1024_eta8e-4",expected_grid=1024,
     m["selection"]=record["selection"]
     m["temporal_averaging"]=false
     m["latest_entrypoint_sha256"]=te_sha(@__FILE__)
-    m["source_provenance_limit"]="Saved heating and source definitions use maintained analysis conventions and this run's own inputs; solver executable identity remains unverified. Reference reports validate methods, not this run's result."
-    m["existing_provenance"]="Current-snapshot independent sums and own-time history validation are in validation/. Earlier method references are not fiducial-run measurements."
-    if haskey(m["sources"],"run_diagnostic_provenance")
-        m["sources"]["earlier_method_validation_reference_only"]=pop!(m["sources"],"run_diagnostic_provenance")
-    end
     # Replace only the campaign-selection metadata, leaving every additive value
     # and the validated reducer/source hashes intact.
     h5open(path*".tmp","w") do f; te_write_tree(f,cache); end

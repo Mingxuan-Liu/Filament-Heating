@@ -1,11 +1,10 @@
-# Reference setup and tables
+# Problem generator and cooling table
 
-This directory contains the maintained problem-generator reference, cooling and
-emissivity tables, and the small input deck used by synthetic reader tests.
-It is not a complete Athena++ source tree or a production-run input collection.
-Always use each simulation's own archived deck and cooling table for analysis.
+`resistive_TI.cpp` is the maintained Athena++ problem generator.
+`cooling_tables/icm_schure_cooling.txt` is the Schure-based cooling table used in
+the manuscript, including its low-temperature branch and high-temperature cap.
+Its numerical entries match the fiducial `1024_eta8e-4` run's archived table.
 
-`resistive_TI.cpp` is preserved without edits because the temperature-energetics
-reducer records its hash as reference provenance. It does not establish which
-executable produced a historical run. Table headers retain their scientific
-normalizations, original source identities, and generation hashes.
+This is not a complete Athena++ source tree or a production-run input collection.
+Use each simulation's own archived deck and cooling table for analysis. The
+problem generator retains its upstream copyright and BSD license notices.

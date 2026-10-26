@@ -2,7 +2,6 @@
 __pycache__/
 *.py[cod]
 .venv*/
-tools/.venv-atomdb/
 local.env
 logs/
 results/

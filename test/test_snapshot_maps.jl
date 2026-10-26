@@ -51,10 +51,38 @@ end
     dir = joinpath(data_root(), run_name)
     mkpath(dir)
     source = joinpath(MAP_TEST_REPO, "setups")
-    deck = "athinput.resistive_TI_256_selftest"
-    input = read(joinpath(source, deck), String)
-    input = replace(input, r"(?m)^(\s*nx[123]\s*=\s*)\d+" => s"\g<1>4")
-    write(joinpath(dir, deck), input)
+    write(joinpath(dir, "athinput.fixture"), """
+        <job>
+        problem_id = fixture
+        <output2>
+        dt = 1.0
+        <mesh>
+        nx1 = 4
+        nx2 = 4
+        nx3 = 4
+        x1min = -4.0
+        x1max = 4.0
+        x2min = -4.0
+        x2max = 4.0
+        x3min = -4.0
+        x3max = 4.0
+        <hydro>
+        gamma = 1.666666666667
+        <cooling>
+        start_cooling_time = 1.3
+        <problem>
+        rho0 = 0.2
+        pgas0 = 1.0
+        beta = 50.0
+        kappa_iso = 1.0e-3
+        nu_iso = 5.0e-3
+        eta_ohm = 5.0e-3
+        dedt_heat_cgs = 0.0
+        heat_tcut_frac = 0.0
+        heat_tcut_width = 0.01
+        dedt = 500.0
+        tcorr = 2.1
+        """)
     table = "icm_schure_cooling.txt"
     cp(joinpath(source, "cooling_tables", table), joinpath(dir, table))
     write(joinpath(dir, "fixture.hst"), "# Athena++ history data\n# [0]=time [1]=dt\n5.1 0.1\n5.2 0.1\n")

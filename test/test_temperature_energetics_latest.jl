@@ -26,6 +26,31 @@ eddy_turnover_time(::LatestTestParameters)=1.0
 te_latest_snapshot(dir,run::LatestTestRun,eddy)=te_latest_snapshot(dir,run.name,eddy)
 
 @testset "Latest-only temperature energetics safeguards" begin
+    @testset "Cache validation requires current code and unchanged recorded inputs" begin
+        mktempdir() do dir
+            input=joinpath(dir,"input.txt")
+            write(input,"synthetic input")
+            cache=joinpath(dir,"cache.h5")
+            metadata=Dict{String,Any}("schema"=>TE_CACHE_SCHEMA,
+                "code_sha256"=>te_code_hash(),
+                "sources"=>Dict("snapshot"=>Dict("path"=>input,"sha256"=>te_sha(input))))
+            write_cache()=h5open(cache,"w") do f
+                te_write_tree(f,Dict("metadata"=>metadata))
+            end
+            write_cache()
+            @test length(metadata["code_sha256"])==64
+            @test load_temperature_energetics(cache;validate_sources=true)["metadata"]==metadata
+            metadata["code_sha256"]=repeat("0",64)
+            write_cache()
+            @test_throws r"Stale temperature energetics source hash" load_temperature_energetics(cache)
+            metadata["code_sha256"]=te_code_hash()
+            write_cache()
+            write(input,"changed input")
+            @test_throws r"Changed cached input" load_temperature_energetics(cache;validate_sources=true)
+            rm(input)
+            @test_throws r"Missing cached input" load_temperature_energetics(cache;validate_sources=true)
+        end
+    end
     @testset "Selection follows saved time and exact run/output" begin
         mktempdir() do dir
             run="fixture_run"

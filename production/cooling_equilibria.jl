@@ -123,7 +123,7 @@ function make_cooling_equilibria(run_name::AbstractString)
                      T0, n0, hf.Lambda_T0))
     println(@sprintf("  dedt_heat_cgs = %.6e  =>  f = 1.5746 dedt_heat / (n_e n_H Lambda(T0)) [applied rate] = %.4f",
                      Float64(rc.attr["dedt_heat_cgs"]), hf.f))
-    println(@sprintf("  equilibrium family drawn at P/P0 = %.3g … %.3g (%d curves, schure_curve.jl's fan)",
+    println(@sprintf("  equilibrium family drawn at P/P0 = %.3g … %.3g (%d curves)",
                      minimum(P_FAMILY), maximum(P_FAMILY), length(P_FAMILY)))
     println(@sprintf("  MEASURED conditional pressure, 5-95%% incl. the 2-sigma band: P/P0 = %.3g … %.3g",
                      P_meas[1], P_meas[2]))

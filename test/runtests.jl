@@ -7,7 +7,6 @@ tests = (
     "test_temperature_energetics.jl",
     "test_temperature_energetics_parallel.jl",
     "test_temperature_energetics_latest.jl",
-    "test_paper_energetics.jl",
 )
 for file in tests
     println("\nRunning ", file)

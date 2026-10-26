@@ -398,21 +398,6 @@ function resolve_job_dir(run_name::AbstractString)
 end
 
 """
-job_doc_paths(repo, basename, job, cfg) -> Vector{String}
-
-Return per-run paths under docs/. For the configured fiducial run, also
-return the unqualified basename. Per-run names prevent cross-run overwrites.
-"""
-function job_doc_paths(repo::AbstractString, basename::AbstractString,
-                       job::AbstractString, cfg)
-    stem, ext = splitext(basename)
-    paths = [joinpath(repo, "docs", string(stem, ".", job, ext))]
-    fiducial = String(cfg["job"]["name"])
-    job == fiducial && push!(paths, joinpath(repo, "docs", basename))
-    return paths
-end
-
-"""
     probe_snapshots(job_dir::String, params::SimulationParameters)
 
 Scan `job_dir` for `.athdf` files and return a sorted vector of named tuples
