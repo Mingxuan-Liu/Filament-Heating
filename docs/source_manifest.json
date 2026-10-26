@@ -1,0 +1,1269 @@
+{
+  "prepared_date": "2026-10-26",
+  "repository_name": "Filament-Heating",
+  "source_repository": "Reconnection-Analysis",
+  "source_git_revision": "d7c1a3340934ff8ec5a7f50f3281b68f1a84109a",
+  "source_basis": "Existing working-tree files; source_version_controlled distinguishes tracked source from generated/reference assets. Original analysis code unchanged.",
+  "manuscript": {
+    "title": "Current Sheets and Dissipative Heating of Cold Gas in Multiphase Plasmas",
+    "draft_date": "2026-10-25",
+    "attachment": "Dissipative_Heating_of_Hα_Filaments_in_Magnetized_Turbulence.pdf",
+    "sha256": "7d02c4a79180581e7ce7cb22255f86fb424939ad0f9285257306cab234461150"
+  },
+  "equivalence_method": "Julia 1.12 Meta.parseall, excluding LineNumberNode, @doc wrappers and standalone documentation immediately before declarations. SHA is Julia 1.12 Serialization of this normalized AST. Python ast.parse/ast.dump excludes documentation strings. Environment/config TOML values were compared.",
+  "excluded": [
+    "Private Git history and assistant/task files",
+    "Raw simulation outputs and complete run decks/histories",
+    "Unused exploratory diagnostics and emission campaigns",
+    "Local environment, ordinary caches, validation outputs, duplicated media and render intermediates"
+  ],
+  "files": [
+    {
+      "path": ".gitattributes",
+      "bytes": 89,
+      "packaged_sha256": "ad83ffa03a47a7f6cb200b6c850b9d9ab0a29bbcf96c65a186649f1542566989",
+      "source": "Reconnection-Analysis/.gitattributes",
+      "source_sha256": "1a1dbe176bc233b499d35a57db7513f2941c99ab9759f177830c9149be99005b",
+      "byte_identical": false,
+      "source_version_controlled": true
+    },
+    {
+      "path": ".gitignore",
+      "bytes": 166,
+      "packaged_sha256": "c51d4711a9af3d4c4da58ddff6896e15e47675c38d14a6ac2b319a19dc34f00f",
+      "source": "Reconnection-Analysis/.gitignore",
+      "source_sha256": "93c8284d49abe981ee484a8221936e9e658b32c6cd1efca1671ff8b3054baecf",
+      "byte_identical": false,
+      "source_version_controlled": true
+    },
+    {
+      "path": "Manifest.toml",
+      "bytes": 69804,
+      "packaged_sha256": "e8d280efde579490ff8175558c64c0fdc2a8d558f5206e63fd7ae96dc566ea3b",
+      "source": "Reconnection-Analysis/Manifest.toml",
+      "source_sha256": "e8d280efde579490ff8175558c64c0fdc2a8d558f5206e63fd7ae96dc566ea3b",
+      "byte_identical": true,
+      "source_version_controlled": true
+    },
+    {
+      "path": "Project.toml",
+      "bytes": 1174,
+      "packaged_sha256": "e7f5daf65e8d9e91b9511cc0a3b1c9943100fd918cb0842b67ccc722f8c50321",
+      "source": "Reconnection-Analysis/Project.toml",
+      "source_sha256": "22cb74123a5c196309c72d1e713106d7caa911378b2628db6923eb3a105f39e0",
+      "byte_identical": false,
+      "source_version_controlled": true
+    },
+    {
+      "path": "Readme.md",
+      "bytes": 13204,
+      "packaged_sha256": "e6e93d4c5a8df0911b7ed5550062afd2b7b660e681f78a70e8a1b7349f935165",
+      "source": "New documentation, packaging, or fixed-archive support for this extraction."
+    },
+    {
+      "path": "compare_spectrum.jl",
+      "bytes": 103556,
+      "packaged_sha256": "e6aef4217e6505536bc9628a5e397ecb5087c91b55f792316f0547bcedbddfa9",
+      "source": "Reconnection-Analysis/compare_spectrum.jl",
+      "source_sha256": "f7bf4119995c38dd34985fa9676c6db05ba095368534faf5bd431ab5ccd41d4b",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "0ade09fe9ff675bf8e2dc86dad1322b7f6f18e08de16a49f982fc6e810d8615d"
+    },
+    {
+      "path": "diagnosis.jl",
+      "bytes": 72947,
+      "packaged_sha256": "bfa8df6d005fb44f6a971527e48ab87ccecf71bc0b2283011e7e7c8a144e025f",
+      "source": "Reconnection-Analysis/diagnosis.jl",
+      "source_sha256": "3a6da657b1d7a834321dcb2c12adf3bb9d533d55aa0e4dbe72859214571ac6da",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "ee3d3527e47958dc2ac7ce18191c7851929eb22af8fc359fe648cb94cad1d045"
+    },
+    {
+      "path": "docs/REPRODUCIBILITY.md",
+      "bytes": 7073,
+      "packaged_sha256": "ac63b452a11cffb0419531ff292bdccab4d0c9c988af3ba73d4c0a81fd3c3632",
+      "source": "New documentation, packaging, or fixed-archive support for this extraction."
+    },
+    {
+      "path": "docs/VALIDATION.md",
+      "bytes": 4799,
+      "packaged_sha256": "62d4d2c06e094cca34d0b7e801a1faca2251072afc8a4683b0ff722d9122d9ab",
+      "source": "New documentation, packaging, or fixed-archive support for this extraction."
+    },
+    {
+      "path": "emission_config.toml",
+      "bytes": 6771,
+      "packaged_sha256": "14a8ff14a5df4357a397cd8070fd54c8f1bb18c6df2c916741a24f114472c87e",
+      "source": "Reconnection-Analysis/emission_config.toml",
+      "source_sha256": "3c68c0b1ba9a0a74ce3f6a688993dd331a9fdd3837903c36c2c5b6392dbec30f",
+      "byte_identical": false,
+      "source_version_controlled": true
+    },
+    {
+      "path": "emission_maps.jl",
+      "bytes": 14015,
+      "packaged_sha256": "3b465f481d56cf5655210d46cd131eae5342dadaaa0049f135ed33ba813433c4",
+      "source": "Reconnection-Analysis/emission_maps.jl",
+      "source_sha256": "26eed1946a70e06ed433eecbe5858cd97dc3f497fd0d64bb999a81d7d3067d74",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "64d3f278bcc9c79b690a3305bd01f3c81975592e84c919891d839905604779a7"
+    },
+    {
+      "path": "emissivity.jl",
+      "bytes": 18118,
+      "packaged_sha256": "967f7821e930743cf9334dc9e31e738c48a4af313af7450a23e5c0009d0f182e",
+      "source": "Reconnection-Analysis/emissivity.jl",
+      "source_sha256": "11a355b993845944df6c4e470b7235a7805ac3bacf8108e1fd6f0e33ebb2ca33",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "cc34db3f3630393a3925b5b38467cbd731b4a7fcc884c7c9a72d0e712b7b6a9c"
+    },
+    {
+      "path": "evolution.jl",
+      "bytes": 19674,
+      "packaged_sha256": "2d012fb1c871e0061f1f36d3dd50b60d2798f274b2b4e3781a255097c17c0965",
+      "source": "Reconnection-Analysis/evolution.jl",
+      "source_sha256": "a80fe68038e6506576d47af3ee18f79b5bf33c114ec69a89fbd387510cd6ab3c",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "e36daad91aa65d7cbc905956107cd296e32ab31486fda88012a0747cfba67bf5"
+    },
+    {
+      "path": "field_deriver.jl",
+      "bytes": 173491,
+      "packaged_sha256": "187cdd623233982b1c480fa0cff91769cd412a8e9f0e6e96a72380637ee6d5f0",
+      "source": "Reconnection-Analysis/field_deriver.jl",
+      "source_sha256": "045138be86c618edf6bf817b5307d4240147ad5738cdc7ab784db364ffc7dad7",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "dcd8bc59f812e4d9b292e51023ac9e7e114f5e346b1175ca503087e58e112c50"
+    },
+    {
+      "path": "file_reader.jl",
+      "bytes": 50214,
+      "packaged_sha256": "f39a364ec0eaf40811fe3a5937644e2dab207b9c10ff7231755e0f00e641d3cc",
+      "source": "Reconnection-Analysis/file_reader.jl",
+      "source_sha256": "30c2855becc3b38edca2d8eb996b60342b934b40653f1bb1d68a2bcdf2947b67",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "297eed17e47b95a2ccbfbda0b9bdd81cd73074d57cf701b24a90c019f30bbf81"
+    },
+    {
+      "path": "fonts/GUST-FONT-LICENSE.txt",
+      "bytes": 1456,
+      "packaged_sha256": "2bd69affc3da00715116f713f57eab9707e96daf3562ad0215987b15b9c16f73",
+      "source": "TeX Live 2024/tex-gyre/GUST-FONT-LICENSE.txt",
+      "source_sha256": "2bd69affc3da00715116f713f57eab9707e96daf3562ad0215987b15b9c16f73",
+      "byte_identical": true
+    },
+    {
+      "path": "fonts/LPPL.txt",
+      "bytes": 19040,
+      "packaged_sha256": "ca3227f672053cb608959d7e1d476c7a13efea11be3f6e53758a68b650c918e8",
+      "source": "TeX Live 2024/../latex/base/lppl.txt",
+      "source_sha256": "ca3227f672053cb608959d7e1d476c7a13efea11be3f6e53758a68b650c918e8",
+      "byte_identical": true
+    },
+    {
+      "path": "fonts/MANIFEST-TeX-Gyre-Cursor.txt",
+      "bytes": 8059,
+      "packaged_sha256": "414182f0c4691ef76abd7e78962beb29c34cf777b240ca87263ee6d6d98df5dc",
+      "source": "TeX Live 2024/tex-gyre/MANIFEST-TeX-Gyre-Cursor.txt",
+      "source_sha256": "414182f0c4691ef76abd7e78962beb29c34cf777b240ca87263ee6d6d98df5dc",
+      "byte_identical": true
+    },
+    {
+      "path": "fonts/README.md",
+      "bytes": 652,
+      "packaged_sha256": "0c9f04d08ef9538eb19d6013f09591d7cee9f6ef75c4a34164ceab50765dc1c8",
+      "source": "Reconnection-Analysis/fonts/README.md",
+      "source_sha256": "9438a719dea07b82a6e8169d7139e4da534271fb95503b9bf893255bcfc2bdf7",
+      "byte_identical": false,
+      "source_version_controlled": true
+    },
+    {
+      "path": "fonts/STIX-AUTHORS.txt",
+      "bytes": 525,
+      "packaged_sha256": "98d40fc97137fea250c07fc46f4f3a4bff15ac8c02adb3fb54a58e1f3755e3ec",
+      "source": "TeX Live 2024/stix2-otf/AUTHORS.txt",
+      "source_sha256": "98d40fc97137fea250c07fc46f4f3a4bff15ac8c02adb3fb54a58e1f3755e3ec",
+      "byte_identical": true
+    },
+    {
+      "path": "fonts/STIX-OFL.txt",
+      "bytes": 4882,
+      "packaged_sha256": "bec17cee6412788db45fd2644b301afbc99cc5d372ddd3345dc4a7bfdefb9f04",
+      "source": "TeX Live 2024/stix2-otf/OFL.txt",
+      "source_sha256": "bec17cee6412788db45fd2644b301afbc99cc5d372ddd3345dc4a7bfdefb9f04",
+      "byte_identical": true
+    },
+    {
+      "path": "fonts/STIXTwoText-Bold.otf",
+      "bytes": 296140,
+      "packaged_sha256": "3465fca932b801fec1b241cc9561ac082d22d86e400b68fd2395636316781133",
+      "source": "Reconnection-Analysis/fonts/STIXTwoText-Bold.otf",
+      "source_sha256": "3465fca932b801fec1b241cc9561ac082d22d86e400b68fd2395636316781133",
+      "byte_identical": true,
+      "source_version_controlled": true
+    },
+    {
+      "path": "fonts/STIXTwoText-BoldItalic.otf",
+      "bytes": 316136,
+      "packaged_sha256": "ec2fc287b9c48b39bdad8ecd707a0270201911f90ee48ae287ab307a5601ca09",
+      "source": "Reconnection-Analysis/fonts/STIXTwoText-BoldItalic.otf",
+      "source_sha256": "ec2fc287b9c48b39bdad8ecd707a0270201911f90ee48ae287ab307a5601ca09",
+      "byte_identical": true,
+      "source_version_controlled": true
+    },
+    {
+      "path": "fonts/STIXTwoText-Italic.otf",
+      "bytes": 308500,
+      "packaged_sha256": "0f124a2036164b5901e596a7e58caa3811f759251415fcaa23acb76edd63636a",
+      "source": "Reconnection-Analysis/fonts/STIXTwoText-Italic.otf",
+      "source_sha256": "0f124a2036164b5901e596a7e58caa3811f759251415fcaa23acb76edd63636a",
+      "byte_identical": true,
+      "source_version_controlled": true
+    },
+    {
+      "path": "fonts/STIXTwoText-Regular.otf",
+      "bytes": 292268,
+      "packaged_sha256": "df7466d8cd44a4e376d14f28af7aff5e25d77f475aa2164988360db07db96966",
+      "source": "Reconnection-Analysis/fonts/STIXTwoText-Regular.otf",
+      "source_sha256": "df7466d8cd44a4e376d14f28af7aff5e25d77f475aa2164988360db07db96966",
+      "byte_identical": true,
+      "source_version_controlled": true
+    },
+    {
+      "path": "fonts/TeX-Gyre-Cursor-NOTICE.txt",
+      "bytes": 17976,
+      "packaged_sha256": "abadfc569c46b6eeec05183cc1965e7d687810bffb14d3d2e5daa58eb8f1f497",
+      "source": "TeX Live 2024/tex-gyre/README-TeX-Gyre-Cursor.txt",
+      "source_sha256": "abadfc569c46b6eeec05183cc1965e7d687810bffb14d3d2e5daa58eb8f1f497",
+      "byte_identical": true
+    },
+    {
+      "path": "fonts/TeXGyreCursor-Regular.otf",
+      "bytes": 84652,
+      "packaged_sha256": "0667deb48aa0e88be8f499c4d308e8b9116f290e7f969b0f5a34ee15c9644272",
+      "source": "Reconnection-Analysis/fonts/TeXGyreCursor-Regular.otf",
+      "source_sha256": "0667deb48aa0e88be8f499c4d308e8b9116f290e7f969b0f5a34ee15c9644272",
+      "byte_identical": true,
+      "source_version_controlled": true
+    },
+    {
+      "path": "machine.jl",
+      "bytes": 4860,
+      "packaged_sha256": "a1319991211a4651ee015ce2a5263d32dff8f0b588356f3e9fb0cf536e85be83",
+      "source": "Reconnection-Analysis/machine.jl",
+      "source_sha256": "8217ab722583c61ff3c35b30a0eb7b36e8644a9698b5c45266f6e3b3e68c4fc1",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "00f9658486145f3ad5bf6ec63f2925e1e12cdeb1e5e3e13686bc84d49fcd3f9f"
+    },
+    {
+      "path": "magnetic_lic.jl",
+      "bytes": 6172,
+      "packaged_sha256": "d4ede3caad029a77461a468b243cc1ecad811b4b29cfb390fc44303f0bb93975",
+      "source": "Reconnection-Analysis/magnetic_lic.jl",
+      "source_sha256": "d4ede3caad029a77461a468b243cc1ecad811b4b29cfb390fc44303f0bb93975",
+      "byte_identical": true,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "01417799fa634939a80623a9cf22a2fe51546d2c6a25e6ec75bf6cea6e206c15"
+    },
+    {
+      "path": "media/1024_eta8e-4/evolution.mp4",
+      "bytes": 61184814,
+      "packaged_sha256": "94d1fe32dca889c70424d44b6e78d22c34a6e6dfbc79368e42a567e159efb846",
+      "source": "Visualization/1024_eta8e-4/evolution.mp4",
+      "source_sha256": "94d1fe32dca889c70424d44b6e78d22c34a6e6dfbc79368e42a567e159efb846",
+      "byte_identical": true
+    },
+    {
+      "path": "media/1024_eta8e-4/evolution.sha256",
+      "bytes": 65,
+      "packaged_sha256": "4f18089673e842b383f629de7c3a9d9c549db00dfb2a643f38cae90a40a4539b",
+      "source": "Visualization/1024_eta8e-4/evolution.sha256",
+      "source_sha256": "4f18089673e842b383f629de7c3a9d9c549db00dfb2a643f38cae90a40a4539b",
+      "byte_identical": true
+    },
+    {
+      "path": "media/1024_eta8e-4/movie_timeline.json",
+      "bytes": 410101,
+      "packaged_sha256": "a78c643c5b9c8c6d22b1d285f1a057433c74d496937e5995b5d206ccf3edb4d4",
+      "source": "Visualization/1024_eta8e-4/movie_timeline.json",
+      "source_sha256": "a78c643c5b9c8c6d22b1d285f1a057433c74d496937e5995b5d206ccf3edb4d4",
+      "byte_identical": true
+    },
+    {
+      "path": "media/1024_eta8e-4/product_verification.json",
+      "bytes": 351,
+      "packaged_sha256": "69e3bf104e0cf7b22f31337fd56d5204905a1c5127b5fb8a2839ecab803babe2",
+      "source": "Visualization/1024_eta8e-4/product_verification.json",
+      "source_sha256": "69e3bf104e0cf7b22f31337fd56d5204905a1c5127b5fb8a2839ecab803babe2",
+      "byte_identical": true
+    },
+    {
+      "path": "media/1024_eta8e-4/render.json",
+      "bytes": 50567,
+      "packaged_sha256": "86e440ab84806c172bfb5ea611b893977099ca13240344fb462e0c7459156b33",
+      "source": "Visualization/1024_eta8e-4/render.json",
+      "source_sha256": "86e440ab84806c172bfb5ea611b893977099ca13240344fb462e0c7459156b33",
+      "byte_identical": true
+    },
+    {
+      "path": "media/2048_eta3e-4/four_fields.png",
+      "bytes": 8315035,
+      "packaged_sha256": "e185300834af4188f8ed530d56ff1735ed353bb8bd0ac2ddbf08205d55de35fc",
+      "source": "Visualization/2048_eta3e-4/images/four_fields.png",
+      "source_sha256": "e185300834af4188f8ed530d56ff1735ed353bb8bd0ac2ddbf08205d55de35fc",
+      "byte_identical": true
+    },
+    {
+      "path": "media/2048_eta3e-4/interactive/README.txt",
+      "bytes": 235,
+      "packaged_sha256": "7cf544c636d6cea2fef253ff38a50d368a9c095490fa1dd848be62aab12153da",
+      "source": "Visualization/2048_eta3e-4/interactive/README.txt",
+      "source_sha256": "7cf544c636d6cea2fef253ff38a50d368a9c095490fa1dd848be62aab12153da",
+      "byte_identical": true
+    },
+    {
+      "path": "media/2048_eta3e-4/interactive/build.json",
+      "bytes": 1006,
+      "packaged_sha256": "8cbd5d789f6e0e4e812655a562ae17c66a586fa02f14bf483df3584940f3e85b",
+      "source": "Visualization/2048_eta3e-4/interactive/build.json",
+      "source_sha256": "8cbd5d789f6e0e4e812655a562ae17c66a586fa02f14bf483df3584940f3e85b",
+      "byte_identical": true
+    },
+    {
+      "path": "media/2048_eta3e-4/interactive/halpha.f32",
+      "bytes": 8388608,
+      "packaged_sha256": "d29ef1ad62fca5c421351fe6e77f23a9a9b837008f86def6995ecdb9ea44c5f2",
+      "source": "Visualization/2048_eta3e-4/interactive/halpha.f32",
+      "source_sha256": "d29ef1ad62fca5c421351fe6e77f23a9a9b837008f86def6995ecdb9ea44c5f2",
+      "byte_identical": true
+    },
+    {
+      "path": "media/2048_eta3e-4/interactive/index.html",
+      "bytes": 5927,
+      "packaged_sha256": "4eb03bbfd67662d4d0a5b39e0c0e7db55201aa6eaa8ab139b41ed07507dc7d9a",
+      "source": "Visualization/2048_eta3e-4/interactive/index.html",
+      "source_sha256": "4eb03bbfd67662d4d0a5b39e0c0e7db55201aa6eaa8ab139b41ed07507dc7d9a",
+      "byte_identical": true
+    },
+    {
+      "path": "media/2048_eta3e-4/interactive/manifest.json",
+      "bytes": 2897,
+      "packaged_sha256": "df59e9d8f7224ae3076804e9a67e9343a96bd9a1e0cb9ace4e44a9c55cfa9bc5",
+      "source": "Visualization/2048_eta3e-4/interactive/manifest.json",
+      "source_sha256": "df59e9d8f7224ae3076804e9a67e9343a96bd9a1e0cb9ace4e44a9c55cfa9bc5",
+      "byte_identical": true
+    },
+    {
+      "path": "media/2048_eta3e-4/interactive/number_density.f32",
+      "bytes": 8388608,
+      "packaged_sha256": "970bdbec30fdfdc4cfdd6e10dd5e7f5c4698b17817a235f5bf329573a81c105e",
+      "source": "Visualization/2048_eta3e-4/interactive/number_density.f32",
+      "source_sha256": "970bdbec30fdfdc4cfdd6e10dd5e7f5c4698b17817a235f5bf329573a81c105e",
+      "byte_identical": true
+    },
+    {
+      "path": "media/2048_eta3e-4/interactive/ohmic_heating.f32",
+      "bytes": 8388608,
+      "packaged_sha256": "ff846945f4059fdf681656e515b94fb30087bbb01790f821797871c20ecc57e2",
+      "source": "Visualization/2048_eta3e-4/interactive/ohmic_heating.f32",
+      "source_sha256": "ff846945f4059fdf681656e515b94fb30087bbb01790f821797871c20ecc57e2",
+      "byte_identical": true
+    },
+    {
+      "path": "media/2048_eta3e-4/interactive/plasma_beta.f32",
+      "bytes": 8388608,
+      "packaged_sha256": "8ca2fb5f7b2c9423a14940586fe48a0fd93b0b1ab935bf1065181fb998be9acb",
+      "source": "Visualization/2048_eta3e-4/interactive/plasma_beta.f32",
+      "source_sha256": "8ca2fb5f7b2c9423a14940586fe48a0fd93b0b1ab935bf1065181fb998be9acb",
+      "byte_identical": true
+    },
+    {
+      "path": "media/2048_eta3e-4/interactive/style.json",
+      "bytes": 40914,
+      "packaged_sha256": "4a52ca6df492dcc8ced0e2d7f842fcb31a963015787b3f40b5851cba26565748",
+      "source": "Visualization/2048_eta3e-4/interactive/style.json",
+      "source_sha256": "4a52ca6df492dcc8ced0e2d7f842fcb31a963015787b3f40b5851cba26565748",
+      "byte_identical": true
+    },
+    {
+      "path": "media/2048_eta3e-4/interactive/temperature.f32",
+      "bytes": 8388608,
+      "packaged_sha256": "c9388fab5732cbeaaa546436e75602e054ff615bb8450384a7e2f6aa6f7bc886",
+      "source": "Visualization/2048_eta3e-4/interactive/temperature.f32",
+      "source_sha256": "c9388fab5732cbeaaa546436e75602e054ff615bb8450384a7e2f6aa6f7bc886",
+      "byte_identical": true
+    },
+    {
+      "path": "media/2048_eta3e-4/interactive/viewer.js",
+      "bytes": 13379,
+      "packaged_sha256": "2ff62002d2fb14138229683457736ff9069c8f3e4eb30809e41c02646f8036bd",
+      "source": "Visualization/2048_eta3e-4/interactive/viewer.js",
+      "source_sha256": "2ff62002d2fb14138229683457736ff9069c8f3e4eb30809e41c02646f8036bd",
+      "byte_identical": true
+    },
+    {
+      "path": "media/2048_eta3e-4/interactive/viscous_heating.f32",
+      "bytes": 8388608,
+      "packaged_sha256": "054f1de48abdcdc011c8d5b7bc54ef35fbe482a414463be6bc99a7fe7bd7de72",
+      "source": "Visualization/2048_eta3e-4/interactive/viscous_heating.f32",
+      "source_sha256": "054f1de48abdcdc011c8d5b7bc54ef35fbe482a414463be6bc99a7fe7bd7de72",
+      "byte_identical": true
+    },
+    {
+      "path": "media/2048_eta3e-4/product_verification.json",
+      "bytes": 293,
+      "packaged_sha256": "e9831fa19b30d52744ec6f0e708c4083420a9a4da54dab962849167415d92496",
+      "source": "Visualization/2048_eta3e-4/images/product_verification.json",
+      "source_sha256": "e9831fa19b30d52744ec6f0e708c4083420a9a4da54dab962849167415d92496",
+      "byte_identical": true
+    },
+    {
+      "path": "media/2048_eta3e-4/render.json",
+      "bytes": 46964,
+      "packaged_sha256": "b9c05c542e250f0651a4aaf660bf2d2659431155010cb347793f1ea6b22943d4",
+      "source": "Visualization/2048_eta3e-4/images/render.json",
+      "source_sha256": "b9c05c542e250f0651a4aaf660bf2d2659431155010cb347793f1ea6b22943d4",
+      "byte_identical": true
+    },
+    {
+      "path": "media/README.md",
+      "bytes": 5649,
+      "packaged_sha256": "8b0679b9ac0c256bf9c057b2cddc2dfebaa01518ddb4d43b79a456b5bea96dab",
+      "source": "New documentation, packaging, or fixed-archive support for this extraction."
+    },
+    {
+      "path": "parameters.jl",
+      "bytes": 29305,
+      "packaged_sha256": "6f64c651412fece30683a9e198be0b2226399ac8afc1f9b0194d3fe83fc263eb",
+      "source": "Reconnection-Analysis/parameters.jl",
+      "source_sha256": "294d2537f379b60b9c9ec9eca803c991bb6bd7bfa183b1a27e12e7e49a1952d5",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "9ace154c29f4e689c2a3bd6b2dad08500b04778e81228c800fc40b2c241bf18b"
+    },
+    {
+      "path": "paraview_export.jl",
+      "bytes": 215,
+      "packaged_sha256": "b8635f747d446326566a9025946c065a4aa38ccda29c56e95d36c6dae24a7ce6",
+      "source": "Reconnection-Analysis/paraview_export.jl",
+      "source_sha256": "fba4d66728daf55e84c7c32688a2a9f20bc9ba61799030c8ba14c64209d4ac33",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "4032080f6582217043d7801dceef1fd1fd61297f9fc6fa3ded418a11a46913b9"
+    },
+    {
+      "path": "production/README.md",
+      "bytes": 1079,
+      "packaged_sha256": "0eadd30708bba935ab33940b460d20b3733e6867f074d0d8a1d2c09ade398e54",
+      "source": "Reconnection-Analysis/production/README.md",
+      "source_sha256": "f901970af092b9423fd67c3c980297e5d06d29eaa260e8f9a90bf86c26a1bd80",
+      "byte_identical": false,
+      "source_version_controlled": true
+    },
+    {
+      "path": "production/apj_style.jl",
+      "bytes": 26621,
+      "packaged_sha256": "ec9914a71c91e59f7a67692c0d29fdccef6d4da152376fa084376d0e98c63758",
+      "source": "Reconnection-Analysis/production/apj_style.jl",
+      "source_sha256": "55badb78fcffb58bdfb4831b9c54bb7a2abd6e701b2732014ba7a5fd1f210d5a",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "44ae847c4c7377cdd358a1c2df5809d0c0e6023339323be2dad50058bcd7caf6"
+    },
+    {
+      "path": "production/cache_io.jl",
+      "bytes": 7773,
+      "packaged_sha256": "fa8198bc21c58cf175e429448fe413bf4d5197a6f98c0d1111da7a1210c444ac",
+      "source": "Reconnection-Analysis/production/cache_io.jl",
+      "source_sha256": "faf74d47c8518e5d5cffa22abae08d3da0c046b63888d25eb8a307543e8e6b3f",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "537c5e2d117085799538aeddb151e5b4670f97c85ccc7db1557eb1f1ad2ac5e2"
+    },
+    {
+      "path": "production/cooling_equilibria.jl",
+      "bytes": 11094,
+      "packaged_sha256": "19f9493b662b84fc777fa3004a515ac7abb900dea4318a3e4b4e4de6f6258df7",
+      "source": "Reconnection-Analysis/production/cooling_equilibria.jl",
+      "source_sha256": "cf918aac2d8bd6f57449564b0e0f95b8e43f5a4f6124c976e63e9b3d5cf8920f",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "55024d6fb0b7cf24051141f777ec398c649c09a1e75aec1059b1b7ed4da36704"
+    },
+    {
+      "path": "production/dissipation_convergence.jl",
+      "bytes": 14129,
+      "packaged_sha256": "bcf7e919a08b60a3b4ee8c69362dc21546ddd2916f43b1c2872c6a1b48afae30",
+      "source": "Reconnection-Analysis/production/dissipation_convergence.jl",
+      "source_sha256": "de0cb24a9c9a9ddffc66df6048f903ee0c81e6e25b7888823632257ab5278018",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "0dece532b9308ab03760eabded680bf95c83374f61191252f664937d06a6a27c"
+    },
+    {
+      "path": "production/heating_statistics.jl",
+      "bytes": 6251,
+      "packaged_sha256": "c586e9432fbd44dee5d12d37cdd6adc8957f85864d90c0d895c0cdfe51ff7a4d",
+      "source": "Reconnection-Analysis/production/heating_statistics.jl",
+      "source_sha256": "c586e9432fbd44dee5d12d37cdd6adc8957f85864d90c0d895c0cdfe51ff7a4d",
+      "byte_identical": true,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "35b200ae6f6455ce4d8a110dfc59f647b963d8150b3c5bc484d9c9fe57169793"
+    },
+    {
+      "path": "production/magnetic_spectra.jl",
+      "bytes": 6577,
+      "packaged_sha256": "1715931de16387b8d4ff2cf248d808d4ad6ea1a3e0cc6db3397a931df6807c62",
+      "source": "Reconnection-Analysis/production/magnetic_spectra.jl",
+      "source_sha256": "af8fcf2aa55bbf9bf852cea00e70430374ba8bb5c54a68cc8f738923082e3ed4",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "ae61d9d8b7480b800b15288299b91a833bd5fdc434a0fc8f4ec95d2d88799a28"
+    },
+    {
+      "path": "production/make_all.jl",
+      "bytes": 6235,
+      "packaged_sha256": "47b102bb5174c9a65eb07f889540c69b6239b3d56cbc0f52e4626cb4762f5188",
+      "source": "Reconnection-Analysis/production/make_all.jl",
+      "source_sha256": "e80e1361d96f2138af05f4991cc305bcc07d6986803523a55a7e88635663d9fb",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "e91f0ac75bf25dde88e98ffd347e625e65e8e77017f612435202601ad6876303"
+    },
+    {
+      "path": "production/phase_diagrams.jl",
+      "bytes": 13009,
+      "packaged_sha256": "7fde54515ce87d11fe799380dbb19afd11350a797c194fae15b2d9ae8de8d75e",
+      "source": "Reconnection-Analysis/production/phase_diagrams.jl",
+      "source_sha256": "f39919520255dfbffd4ccae8ff4e977d0b0ddf7e9a6a1a0411c857a1271d9206",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "1dc1682a85bba91bcf18822b906bf8610098da1414678497acbbad2b121661d2"
+    },
+    {
+      "path": "production/profiles.jl",
+      "bytes": 13151,
+      "packaged_sha256": "5c0e9101d848197aa54a71522d95527962332b89796668b97d862a3a18632dfd",
+      "source": "Reconnection-Analysis/production/profiles.jl",
+      "source_sha256": "53a48d13aac884f2b5afc6a616eed3bbd038918557cfd2cca2bd106f19811765",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "eef7d994a3b16c8aaf2c68cb75976a97bcb2c5d5609e5e9efedea2ed29bf7305"
+    },
+    {
+      "path": "production/reduce.jl",
+      "bytes": 29692,
+      "packaged_sha256": "3753f41e9403899994dfceb28237fec9d7bbf0a3cf816fce28ffcb8ad4deb1ca",
+      "source": "Reconnection-Analysis/production/reduce.jl",
+      "source_sha256": "c1a0770c47e74b3d978d3e7fecb497d7c04e3046edb22439aef7ea19713f7c4a",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "5c18410b0e64d0b1f78b0c491e63b5ce54a59fe9fefcc4c6ffab1135e4e92962"
+    },
+    {
+      "path": "production/runs.jl",
+      "bytes": 20475,
+      "packaged_sha256": "dbae8c04ab056e75fa2f4a78009aeb0318197dd5de68978a88f6efda02b9f9b2",
+      "source": "Reconnection-Analysis/production/runs.jl",
+      "source_sha256": "a549aa9778b2dae75ba8ece0f83d0ce07ed0621cb46ae704ad9e168142c80f43",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "78f8b8726e68d9c3af6559aefabbfa21ce774cf25444999bc8aa42fd93d9d250"
+    },
+    {
+      "path": "production/snapshot_maps.jl",
+      "bytes": 5712,
+      "packaged_sha256": "dd70480f1f3a35d9210b65dd47559ddbc44090130733c0686d91a0d1d4087c72",
+      "source": "Reconnection-Analysis/production/snapshot_maps.jl",
+      "source_sha256": "d6b4b422bfed199a0e4a93fe1b0e1183996120b0e65306efa651ae9191853e1e",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "7957c858037c79b951d74dbeea8561cec733d1b27ae8dd92eb8cf8641cfcb6e7"
+    },
+    {
+      "path": "production/survey_history.jl",
+      "bytes": 10277,
+      "packaged_sha256": "c9774e6ad4b4d88527c9e50afbeff0c5031fce3080b9b1d54618f5a452ba4cdd",
+      "source": "Reconnection-Analysis/production/survey_history.jl",
+      "source_sha256": "fa90a17c5b4f6b21801e513ea08113be3d109ec6223653203d118938f76462ab",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "3d9876572f7747494a452eb49e9b9b763b4cf4bbc02fe6d4295b4c8f6c67e017"
+    },
+    {
+      "path": "production/temperature_energetics.jl",
+      "bytes": 5609,
+      "packaged_sha256": "4081d2acecae52a8314ce258f1b68772af3b86c0dda0a3e3d75819f8548d8461",
+      "source": "Reconnection-Analysis/production/temperature_energetics.jl",
+      "source_sha256": "45d9760af7c5cff28823150aff631a557139d5241d03ed17685deca833864bce",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "87985546fcad117f37a6c3d3794b95529345d8c4397c1de9fa20fcd7727db3ee"
+    },
+    {
+      "path": "production/temperature_energetics_core.jl",
+      "bytes": 9820,
+      "packaged_sha256": "4f1dace4b203dc0c7ce8b4740ca70acfdf8077065628f5d1622257a91d711905",
+      "source": "Reconnection-Analysis/production/temperature_energetics_core.jl",
+      "source_sha256": "4f1dace4b203dc0c7ce8b4740ca70acfdf8077065628f5d1622257a91d711905",
+      "byte_identical": true,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "b0fb059ca11970bc4e1c027c73b7c098766c267dffb4dbaa59d65c6f7c77a425"
+    },
+    {
+      "path": "production/temperature_energetics_latest.jl",
+      "bytes": 9165,
+      "packaged_sha256": "d13fafe63ba3053afd03d6db0a6060685ac6f954a541e0d2badb9c422a1f8d92",
+      "source": "Reconnection-Analysis/production/temperature_energetics_latest.jl",
+      "source_sha256": "d13fafe63ba3053afd03d6db0a6060685ac6f954a541e0d2badb9c422a1f8d92",
+      "byte_identical": true,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "eb86ab4f8d18f46b596da2450d1dfa6e2e55e0afe9b478728911f24d62276e3d"
+    },
+    {
+      "path": "production/temperature_energetics_parallel.jl",
+      "bytes": 4443,
+      "packaged_sha256": "ace34dbf37b03e1a27981bbc09ef707242bef4990102973239e72e13465eab0d",
+      "source": "Reconnection-Analysis/production/temperature_energetics_parallel.jl",
+      "source_sha256": "812a4712b672ad84f28a97aac71a9ef2f634cfea32bf68e2e44f8e4d0251eadb",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "ac9df12b0827c22a5a2dcfedb03004b06a946b568924d81f21e26413d954bc69"
+    },
+    {
+      "path": "production/temperature_energetics_reduce.jl",
+      "bytes": 19867,
+      "packaged_sha256": "858b880142a99dbab9d22a52a8271fb8052dcc7eb5d93027fc2f36104dab2c52",
+      "source": "Reconnection-Analysis/production/temperature_energetics_reduce.jl",
+      "source_sha256": "f04d3d5f11bb7e0fa99fee69aa81cad8e43fd9676198f7fafc9fcc664742b5a3",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "3ad39d528fbffca50be612deb8e42392fc679b69e2138f76ef84c15473cecb28"
+    },
+    {
+      "path": "production/tools/conv_point.jl",
+      "bytes": 4995,
+      "packaged_sha256": "4db37141939a34da01f0f8f9e03a53646294186ef3beeba09b71d5cd5ac97994",
+      "source": "Reconnection-Analysis/production/tools/conv_point.jl",
+      "source_sha256": "5cfe5748393398dc50f1f2e2033d2d2231327b6e21d7e7e2b1f8524233554f8c",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "a6240c3c18ae3e1c2b1195ae3de520f18a97993a74ee12e806552af348fc241a"
+    },
+    {
+      "path": "production/tools/inspect_ranges.jl",
+      "bytes": 2916,
+      "packaged_sha256": "0f22ac9681f737d08fe6534e76cdbe692e94ea4a9c054004f8438075a9946c03",
+      "source": "Reconnection-Analysis/production/tools/inspect_ranges.jl",
+      "source_sha256": "726d9cc6ff2c660325c973cebaa3a38c1e37967087750d16464764278660d11b",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "3fafa7de71df1fa9c9b15b7044e3926fb4f27a29d14bed181193eae116e0e745"
+    },
+    {
+      "path": "production/tools/preflight.jl",
+      "bytes": 10154,
+      "packaged_sha256": "c7ae903673a6c1984469e4548ecec0bf04d5a7f03d9c1e30b7990d23002d7f3a",
+      "source": "Reconnection-Analysis/production/tools/preflight.jl",
+      "source_sha256": "7db1ada85f89fbe480faf9e7f511d47e501924c1f911fdf82e806b6a1991fcf7",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "53ea0fdf5fe886c121c90dfb8853fc4cfd4dac9a104cf9f500882ba19a827dd3"
+    },
+    {
+      "path": "production/tools/temperature_energetics_diagnostics.jl",
+      "bytes": 3546,
+      "packaged_sha256": "3e410079e4f224fe5d3a0d8649874a8ff3e5716d19da3d745120a8821d03cdbc",
+      "source": "Reconnection-Analysis/production/tools/temperature_energetics_diagnostics.jl",
+      "source_sha256": "babfa9911ba0be42a93f2a30e7b83f76375b88b741f4c5fb30468172d62e220b",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "8168b1f77d5faffbf9674c47fd975671248b67d794f82da770d88855279e60e5"
+    },
+    {
+      "path": "production/tools/temperature_energetics_report.jl",
+      "bytes": 5737,
+      "packaged_sha256": "912bedebbc49f44cb3e0fb0500217af64ad987ae6f211318577d24703323538e",
+      "source": "Reconnection-Analysis/production/tools/temperature_energetics_report.jl",
+      "source_sha256": "b118e93c4f901a7d6a04eec0189b6a8884877d2d16b81558df525fbefa78d901",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "f87a5be044a702a47346297ea7305134c0fb262ae9fd22e32a41fe046cf8aec2"
+    },
+    {
+      "path": "production/tools/verify_figures.sh",
+      "bytes": 4074,
+      "packaged_sha256": "e96a21b32135ad3a6da9d51650c0c8acf1531326d01f08a6d0829fda388d81ea",
+      "source": "Reconnection-Analysis/production/tools/verify_figures.sh",
+      "source_sha256": "172980f849d21739be92aa14e682c50aabb8544102135258c8cea2724bbd71ad",
+      "byte_identical": false,
+      "source_version_controlled": true
+    },
+    {
+      "path": "reference/temperature_energetics/00050.h5",
+      "bytes": 333546,
+      "packaged_sha256": "37299a7ded12ed1378996399d4de65596db7bcee814b7c6ec6ccccde10994e8b",
+      "source": "Paper/figures/temperature_energetics/00050.h5",
+      "source_sha256": "37299a7ded12ed1378996399d4de65596db7bcee814b7c6ec6ccccde10994e8b",
+      "byte_identical": true
+    },
+    {
+      "path": "reference/temperature_energetics/00050_double.tsv",
+      "bytes": 178732,
+      "packaged_sha256": "33e9eeb2d54e2cb8e56801bf5756d8c9f18921ebdb9816072156a8764c016022",
+      "source": "Paper/figures/temperature_energetics/00050_double.tsv",
+      "source_sha256": "33e9eeb2d54e2cb8e56801bf5756d8c9f18921ebdb9816072156a8764c016022",
+      "byte_identical": true
+    },
+    {
+      "path": "reference/temperature_energetics/00050_primary.tsv",
+      "bytes": 89406,
+      "packaged_sha256": "5ab9174ec4a33eae629f23f0b8687bee3a390263bd639713cd1eaf0d4277eabf",
+      "source": "Paper/figures/temperature_energetics/00050_primary.tsv",
+      "source_sha256": "5ab9174ec4a33eae629f23f0b8687bee3a390263bd639713cd1eaf0d4277eabf",
+      "byte_identical": true
+    },
+    {
+      "path": "reference/temperature_energetics/00050_shifted.tsv",
+      "bytes": 89950,
+      "packaged_sha256": "070e67dc33e9259fbdd8ff4a7c5b6f1bfcf81797cdee33f76038fa6d567155bf",
+      "source": "Paper/figures/temperature_energetics/00050_shifted.tsv",
+      "source_sha256": "070e67dc33e9259fbdd8ff4a7c5b6f1bfcf81797cdee33f76038fa6d567155bf",
+      "byte_identical": true
+    },
+    {
+      "path": "reference/temperature_energetics/README.md",
+      "bytes": 1441,
+      "packaged_sha256": "febc9b2a53987394d72c30112e08fb3024922c343a597cc62896cc51169ddae1",
+      "source": "New documentation, packaging, or fixed-archive support for this extraction."
+    },
+    {
+      "path": "reference/temperature_energetics/latest_figure.toml",
+      "bytes": 3221,
+      "packaged_sha256": "03bde175a1c696fe2c3e68209efd140bfb6c5cf6fb8620f64101767f0ab6b81c",
+      "source": "Paper/figures/temperature_energetics/latest_figure.toml",
+      "source_sha256": "03bde175a1c696fe2c3e68209efd140bfb6c5cf6fb8620f64101767f0ab6b81c",
+      "byte_identical": true
+    },
+    {
+      "path": "render_steady_state.py",
+      "bytes": 23681,
+      "packaged_sha256": "c312b06385afe6042d93185b7dc748f0b62ba4cdcde88a23bb1f1540644d339d",
+      "source": "Reconnection-Analysis/render_steady_state.py",
+      "source_sha256": "8310020090909327d3203dd231e6c3bb995a0213a3a7c7a3f22708523444ed9f",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_python_syntax_equivalent": true
+    },
+    {
+      "path": "reports/emissivity_slice_512_eta2e-3_2026-10-05.txt",
+      "bytes": 4214,
+      "packaged_sha256": "795867270ac57991d8f7e980c1ee49e50450a15e405dbd56bf58739488f40fbf",
+      "source": "Reconnection-Analysis/reports/emissivity_slice_512_eta2e-3_2026-10-05.txt",
+      "source_sha256": "795867270ac57991d8f7e980c1ee49e50450a15e405dbd56bf58739488f40fbf",
+      "byte_identical": true,
+      "source_version_controlled": true
+    },
+    {
+      "path": "reports/heating_normalization_audit_2026-09-22.md",
+      "bytes": 6112,
+      "packaged_sha256": "d2e33d57693ab39b83d385c21544abbe07a2d0c77449a9ca7819848a1ff87ab4",
+      "source": "Reconnection-Analysis/reports/heating_normalization_audit_2026-09-22.md",
+      "source_sha256": "d2e33d57693ab39b83d385c21544abbe07a2d0c77449a9ca7819848a1ff87ab4",
+      "byte_identical": true,
+      "source_version_controlled": true
+    },
+    {
+      "path": "reports/magnetic_work_2026-10-09.md",
+      "bytes": 15139,
+      "packaged_sha256": "3e142831ba51b332b81f915f9515fd7052dae503ea9d80278c3b463d1a4ce0aa",
+      "source": "Reconnection-Analysis/reports/magnetic_work_2026-10-09.md",
+      "source_sha256": "3e142831ba51b332b81f915f9515fd7052dae503ea9d80278c3b463d1a4ce0aa",
+      "byte_identical": true,
+      "source_version_controlled": true
+    },
+    {
+      "path": "schure_curve.jl",
+      "bytes": 23065,
+      "packaged_sha256": "0ccea811d55fd7aa322e1d79aea11677c3907e696e72e4042829ab9ac3eba033",
+      "source": "Reconnection-Analysis/schure_curve.jl",
+      "source_sha256": "9996c2c262a8172a9c75b9c0faa82aba9f9e71ab009e136c0f140f16978cd945",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "333ebb1c55ee16fe003f36b73512df92672a1644eb037f49d8292c771f36bc51"
+    },
+    {
+      "path": "scripts/apj_figures.sbatch",
+      "bytes": 4705,
+      "packaged_sha256": "d675f9f31f5a16b30ac2776073f44d984fa5d3d87265ee0ab2f3a81d07c7442e",
+      "source": "Reconnection-Analysis/scripts/apj_figures.sbatch",
+      "source_sha256": "fcd68d948d8f434dbc76a3cdc5b60d35d697c9c2ab71c894ee7b84d28beb72aa",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "intentional_change": "Set paper-analysis account to TG-PHY260428; comments condensed."
+    },
+    {
+      "path": "scripts/export_emissivity_slice.jl",
+      "bytes": 3774,
+      "packaged_sha256": "a34238c6bbafcfc59944ce817272165edd6f6aa90e34d924fbd4e7f931390622",
+      "source": "Reconnection-Analysis/scripts/export_emissivity_slice.jl",
+      "source_sha256": "70f8995b855fdde81a12e734a7d033fb6d3c0632bdbd635f25b6a5eadd1431d9",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "7667866a349956a117aa36da384db100f1a41b66d997049d35a55327ada927d3"
+    },
+    {
+      "path": "scripts/plot_emissivity_slice.py",
+      "bytes": 11852,
+      "packaged_sha256": "619ba50424e5f00eb09a5a0bbc8cb647d5f8fe2a6047a08582c5eaee634b4e08",
+      "source": "Reconnection-Analysis/scripts/plot_emissivity_slice.py",
+      "source_sha256": "19e7dc0fdf0167405e6e320ca5cf18e9fcad7892255dbbbc76b1c97ea8ad95e8",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_python_syntax_equivalent": true
+    },
+    {
+      "path": "scripts/render_paper_energetics.jl",
+      "bytes": 1685,
+      "packaged_sha256": "11a0223e80f4dba09ff3e8e4dcb8b330d39e6bcc4500571e685dc2691b97688a",
+      "source": "New documentation, packaging, or fixed-archive support for this extraction."
+    },
+    {
+      "path": "scripts/submit_apj_figures.sh",
+      "bytes": 722,
+      "packaged_sha256": "6413141b2f18eab3de6bc759216536076eb33b6fd10403096da749971564dbe9",
+      "source": "Reconnection-Analysis/scripts/submit_apj_figures.sh",
+      "source_sha256": "01063e08fd7ca9dcebd6dcc06fded633772e381ace6aee8704581502bcdfd9ea",
+      "byte_identical": false,
+      "source_version_controlled": true
+    },
+    {
+      "path": "scripts/temperature_energetics_1024_skx_dev.sbatch",
+      "bytes": 4745,
+      "packaged_sha256": "45a09ce1a802c01eb828c777bb25f4ecb5006c98fb01cca35dbc7af4c85f0e44",
+      "source": "Reconnection-Analysis/scripts/temperature_energetics_1024_skx_dev.sbatch",
+      "source_sha256": "226c2eaed0015cbaf910abf907dd2e734284055528fc8c2a17838ccbb0477031",
+      "byte_identical": false,
+      "source_version_controlled": true
+    },
+    {
+      "path": "scripts/volume_ffmpeg.jl",
+      "bytes": 184,
+      "packaged_sha256": "c73f2c0be471eda4d6a073c2772e2751d2b7d0de4ca6b50fd43ddfe2695e1f1d",
+      "source": "Reconnection-Analysis/scripts/volume_ffmpeg.jl",
+      "source_sha256": "9c9a6f93c067b0e9bea8fa601b79a467dfd5992e72c17743084ff8a7f8bce47e",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "2fe5cc8e8dbda6ed52e196b48aa9b7a106bbaa7fcba1ff61961f87fea0dc22c9"
+    },
+    {
+      "path": "scripts/volume_ffmpeg.sh",
+      "bytes": 339,
+      "packaged_sha256": "483be20ac9ed53ea335e2ba68283335c99c457153a8025ab82868a5906f8a107",
+      "source": "Reconnection-Analysis/scripts/volume_ffmpeg.sh",
+      "source_sha256": "483be20ac9ed53ea335e2ba68283335c99c457153a8025ab82868a5906f8a107",
+      "byte_identical": true,
+      "source_version_controlled": true
+    },
+    {
+      "path": "scripts/volume_julia.sh",
+      "bytes": 673,
+      "packaged_sha256": "a38b9dae45dffceb0f92e2e8a555eb4f239fdd90382e28d9b59a7676fa43aaf9",
+      "source": "Reconnection-Analysis/scripts/volume_julia.sh",
+      "source_sha256": "307f7c7dd301eef81e098634e27a3248dc84cc20bbc369689c1b9861bf08bd13",
+      "byte_identical": false,
+      "source_version_controlled": true
+    },
+    {
+      "path": "setups/README.md",
+      "bytes": 648,
+      "packaged_sha256": "f8167e649ba27222c0a97a0528a443d755e2c0ca776f8d8326bf422829e3b06f",
+      "source": "New documentation, packaging, or fixed-archive support for this extraction."
+    },
+    {
+      "path": "setups/athinput.resistive_TI_256_selftest",
+      "bytes": 4712,
+      "packaged_sha256": "b55adcb8a31fe53c8c9149d9ca3d8ff13995446eeab44d79049ae247cf0cc91c",
+      "source": "Reconnection-Analysis/setups/athinput.resistive_TI_256_selftest",
+      "source_sha256": "b55adcb8a31fe53c8c9149d9ca3d8ff13995446eeab44d79049ae247cf0cc91c",
+      "byte_identical": true,
+      "source_version_controlled": true
+    },
+    {
+      "path": "setups/cooling_tables/icm_ppl_cooling.txt",
+      "bytes": 6327,
+      "packaged_sha256": "c9eb4ec92104029fbfae8c5a9825dc9dde3bd040b1b8e4b1956897f406fafa3c",
+      "source": "Reconnection-Analysis/setups/cooling_tables/icm_ppl_cooling.txt",
+      "source_sha256": "c9eb4ec92104029fbfae8c5a9825dc9dde3bd040b1b8e4b1956897f406fafa3c",
+      "byte_identical": true,
+      "source_version_controlled": true
+    },
+    {
+      "path": "setups/cooling_tables/icm_schure_cooling.txt",
+      "bytes": 6733,
+      "packaged_sha256": "b554f87fff5e3fbae909523d1284ba8e830a47cd7d06a31fb5a29ccc9ae23776",
+      "source": "Reconnection-Analysis/setups/cooling_tables/icm_schure_cooling.txt",
+      "source_sha256": "b554f87fff5e3fbae909523d1284ba8e830a47cd7d06a31fb5a29ccc9ae23776",
+      "byte_identical": true,
+      "source_version_controlled": true
+    },
+    {
+      "path": "setups/emissivity_tables/gamma_halpha_apec309_check.txt",
+      "bytes": 12745,
+      "packaged_sha256": "120d5e599bdfc591a5bad4c548dbfb475bb1b4edcb9874132c910b14e5d83ecf",
+      "source": "Reconnection-Analysis/setups/emissivity_tables/gamma_halpha_apec309_check.txt",
+      "source_sha256": "120d5e599bdfc591a5bad4c548dbfb475bb1b4edcb9874132c910b14e5d83ecf",
+      "byte_identical": true,
+      "source_version_controlled": true
+    },
+    {
+      "path": "setups/emissivity_tables/gamma_halpha_ionized.txt",
+      "bytes": 41451,
+      "packaged_sha256": "2470c1505dbb93a33702d0da51a7737f1254a78c3efd0df0a4f5d0daafe2d163",
+      "source": "Reconnection-Analysis/setups/emissivity_tables/gamma_halpha_ionized.txt",
+      "source_sha256": "2470c1505dbb93a33702d0da51a7737f1254a78c3efd0df0a4f5d0daafe2d163",
+      "byte_identical": true,
+      "source_version_controlled": true
+    },
+    {
+      "path": "setups/emissivity_tables/gamma_halpha_schure_fi.txt",
+      "bytes": 41516,
+      "packaged_sha256": "0aa34bf553da507ce7e4f232c9c16eed539262437ff4ad16039355879cac67e5",
+      "source": "Reconnection-Analysis/setups/emissivity_tables/gamma_halpha_schure_fi.txt",
+      "source_sha256": "0aa34bf553da507ce7e4f232c9c16eed539262437ff4ad16039355879cac67e5",
+      "byte_identical": true,
+      "source_version_controlled": true
+    },
+    {
+      "path": "setups/emissivity_tables/lambda_xray_0.5-2.0keV_apec309_Lodd09_Z1.txt",
+      "bytes": 52938,
+      "packaged_sha256": "78e8e4a7ef0398c99afafed98abfe939122169e52a8e23cdb7a6f76b9d474fcf",
+      "source": "Reconnection-Analysis/setups/emissivity_tables/lambda_xray_0.5-2.0keV_apec309_Lodd09_Z1.txt",
+      "source_sha256": "78e8e4a7ef0398c99afafed98abfe939122169e52a8e23cdb7a6f76b9d474fcf",
+      "byte_identical": true,
+      "source_version_controlled": true
+    },
+    {
+      "path": "setups/resistive_TI.cpp",
+      "bytes": 114188,
+      "packaged_sha256": "3b69db4281decf2de0d9cfe0d1ad84a061e691a061ac54fbf30a3224a7d10934",
+      "source": "Reconnection-Analysis/setups/resistive_TI.cpp",
+      "source_sha256": "3b69db4281decf2de0d9cfe0d1ad84a061e691a061ac54fbf30a3224a7d10934",
+      "byte_identical": true,
+      "source_version_controlled": true
+    },
+    {
+      "path": "setups/schure_cie_table2.txt",
+      "bytes": 8679,
+      "packaged_sha256": "c558f5b0a34e3942aa4fece8d8e3139b73de1a9e962d287fd06f6c2d39c8f17e",
+      "source": "Reconnection-Analysis/setups/schure_cie_table2.txt",
+      "source_sha256": "c558f5b0a34e3942aa4fece8d8e3139b73de1a9e962d287fd06f6c2d39c8f17e",
+      "byte_identical": true,
+      "source_version_controlled": true
+    },
+    {
+      "path": "setups/schure_dm72_lowT_table3.txt",
+      "bytes": 7071,
+      "packaged_sha256": "fdd6f4da59324befaa14cf578dac334e139f68f7d1388c58f14583afc1709eb4",
+      "source": "Reconnection-Analysis/setups/schure_dm72_lowT_table3.txt",
+      "source_sha256": "fdd6f4da59324befaa14cf578dac334e139f68f7d1388c58f14583afc1709eb4",
+      "byte_identical": true,
+      "source_version_controlled": true
+    },
+    {
+      "path": "smoothie.jl",
+      "bytes": 1098,
+      "packaged_sha256": "7e068a25b7efaa64cec9f9328e2e4acdebd79ed376dd605f8cbf08c34012cb7b",
+      "source": "Reconnection-Analysis/smoothie.jl",
+      "source_sha256": "7e068a25b7efaa64cec9f9328e2e4acdebd79ed376dd605f8cbf08c34012cb7b",
+      "byte_identical": true,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "555f3747677ea6b8fed3431be7290022d0e7041487ca65ca98a8548234d9ffb7"
+    },
+    {
+      "path": "test/runtests.jl",
+      "bytes": 566,
+      "packaged_sha256": "9618d51f28881aab34245a94f6aa57959c27e7b0e48332096d7c7755db43348d",
+      "source": "Reconnection-Analysis/test/runtests.jl",
+      "source_sha256": "7a78c5fb2bf860595c03ebe2e07e271a32c87e66be1b5d4ea05975fea3a9f285",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "intentional_change": "Focused standalone runner for retained source subset."
+    },
+    {
+      "path": "test/temperature_energetics_physics.jl",
+      "bytes": 7876,
+      "packaged_sha256": "ecd274d27e965b5ad2c63e99e4941e2e357c1abcdbed0488a5a6cda47e4cc6b1",
+      "source": "Reconnection-Analysis/test/temperature_energetics_physics.jl",
+      "source_sha256": "0bee0e1f50a014bdc98041f31a1b98c6007bfc1c1d5f66a2e536fbb73596a522",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "ce560a1cc1b3f6b0966c9e28ab16ac31789d5150378addac1b9b66322673c9ea"
+    },
+    {
+      "path": "test/test_apj_batch.py",
+      "bytes": 7793,
+      "packaged_sha256": "135ae73426267948963bafbe9e1acdc5132a58dc38161b6b005c88aec711aff4",
+      "source": "Reconnection-Analysis/test/test_apj_batch.py",
+      "source_sha256": "135ae73426267948963bafbe9e1acdc5132a58dc38161b6b005c88aec711aff4",
+      "byte_identical": true,
+      "source_version_controlled": true,
+      "executable_python_syntax_equivalent": true
+    },
+    {
+      "path": "test/test_heating_statistics.jl",
+      "bytes": 4511,
+      "packaged_sha256": "c829f9b397937d11364a3c95c3509d9dc599f2b1f83d906623d2766b322ca934",
+      "source": "Reconnection-Analysis/test/test_heating_statistics.jl",
+      "source_sha256": "c829f9b397937d11364a3c95c3509d9dc599f2b1f83d906623d2766b322ca934",
+      "byte_identical": true,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "75ebfa0fa32c92c152872a02c67ec291128bf0f2da73282415dd243037594c15"
+    },
+    {
+      "path": "test/test_paper_energetics.jl",
+      "bytes": 587,
+      "packaged_sha256": "b0f5b86edeb9bb43c8d5ce39c3980efb2d47f40eb720626c7dca47c58c430d17",
+      "source": "New documentation, packaging, or fixed-archive support for this extraction."
+    },
+    {
+      "path": "test/test_production_diagnostics.jl",
+      "bytes": 2285,
+      "packaged_sha256": "26836ea3fad03720f2f5a6ad2d87a006d39cb2f9e0581b19048baabc6d33fd76",
+      "source": "Reconnection-Analysis/test/test_production_diagnostics.jl",
+      "source_sha256": "26836ea3fad03720f2f5a6ad2d87a006d39cb2f9e0581b19048baabc6d33fd76",
+      "byte_identical": true,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "f8e204941b7ddb864caa70e5756689e5509e3f1cf394ada034cb513c6089d566"
+    },
+    {
+      "path": "test/test_snapshot_maps.jl",
+      "bytes": 5191,
+      "packaged_sha256": "3c2d9d5f06cf3519ef5dc53d77f5276360977511c4f5a5044a92382e2e9ca4e7",
+      "source": "Reconnection-Analysis/test/test_snapshot_maps.jl",
+      "source_sha256": "3c2d9d5f06cf3519ef5dc53d77f5276360977511c4f5a5044a92382e2e9ca4e7",
+      "byte_identical": true,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "bfe5e2efd7d8154c0457f7450f316395c81035f10ebc9bf156cc72e007041f2b"
+    },
+    {
+      "path": "test/test_temperature_energetics.jl",
+      "bytes": 15605,
+      "packaged_sha256": "a12186fe8d5b0adeaf00b07fde61b94647ff83c01d813a4abf583e7b5e50ba92",
+      "source": "Reconnection-Analysis/test/test_temperature_energetics.jl",
+      "source_sha256": "a12186fe8d5b0adeaf00b07fde61b94647ff83c01d813a4abf583e7b5e50ba92",
+      "byte_identical": true,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "52cbec741c5d8f334ba6fa711b2f4ff89eb1416e090eb775af688e7be19a5751"
+    },
+    {
+      "path": "test/test_temperature_energetics_batch.py",
+      "bytes": 7938,
+      "packaged_sha256": "350d03f6ac5baac11790fd78d2de51ccfc7df4c8d59331edc0f0c6dfbe0ab808",
+      "source": "Reconnection-Analysis/test/test_temperature_energetics_batch.py",
+      "source_sha256": "350d03f6ac5baac11790fd78d2de51ccfc7df4c8d59331edc0f0c6dfbe0ab808",
+      "byte_identical": true,
+      "source_version_controlled": true,
+      "executable_python_syntax_equivalent": true
+    },
+    {
+      "path": "test/test_temperature_energetics_latest.jl",
+      "bytes": 8001,
+      "packaged_sha256": "7f7da3705ef8cdbe77f5e4f1146ffa07a6b1e226e408db0147ac363a04483e22",
+      "source": "Reconnection-Analysis/test/test_temperature_energetics_latest.jl",
+      "source_sha256": "7f7da3705ef8cdbe77f5e4f1146ffa07a6b1e226e408db0147ac363a04483e22",
+      "byte_identical": true,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "412a32f3698c0d6b0e677ca8fd23c2fb2fffdc2cb75e838525e1d75bc5be0f7e"
+    },
+    {
+      "path": "test/test_temperature_energetics_parallel.jl",
+      "bytes": 7557,
+      "packaged_sha256": "5e43ba9538b029f5d2fbc9e766d18305808b0a09d1fc69d441994a0da803a3d8",
+      "source": "Reconnection-Analysis/test/test_temperature_energetics_parallel.jl",
+      "source_sha256": "5e43ba9538b029f5d2fbc9e766d18305808b0a09d1fc69d441994a0da803a3d8",
+      "byte_identical": true,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "296df50e21d9444afc1b7941f0084bb1cf5be01430104af02b51c3660fa6f19b"
+    },
+    {
+      "path": "tools/README.md",
+      "bytes": 1681,
+      "packaged_sha256": "38123e5c6845e73f60a608cdac0c4da41826f6f799bb0be030486cc1f6e0c95b",
+      "source": "New documentation, packaging, or fixed-archive support for this extraction."
+    },
+    {
+      "path": "tools/make_emissivity_tables.jl",
+      "bytes": 3282,
+      "packaged_sha256": "36a7398716711960daa145f0fee331e282a1db1f67d45f6ff9f5ea53fa477ebb",
+      "source": "Reconnection-Analysis/tools/make_emissivity_tables.jl",
+      "source_sha256": "6cc855c59f0b9b1fb8abea327e0d2582b02ce10e96e2b50c072db12500bb74e5",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "537567a2ca28c41b39f958f0645ac24d381f502439dab2e4d37bde6522be0c82"
+    },
+    {
+      "path": "tools/make_emissivity_tables.py",
+      "bytes": 34304,
+      "packaged_sha256": "f4085201d6d74b829b68c146535ed007925e43bda4917f9fca47c45417d53b3f",
+      "source": "Reconnection-Analysis/tools/make_emissivity_tables.py",
+      "source_sha256": "653af3722d691ee787cab203d90f047164a229d9f63516436666c24921e903a7",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_python_syntax_equivalent": true
+    },
+    {
+      "path": "tools/setup_atomdb.py",
+      "bytes": 1553,
+      "packaged_sha256": "511722429125b56845de2e415c7eef1ff5d53a59c36c8c8d7e917d65d17ac8f8",
+      "source": "Reconnection-Analysis/tools/setup_atomdb.py",
+      "source_sha256": "616b2a8341c4a9f238d12d53292f7ba5894fbe5f1337050dee06f85d8c2901c6",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_python_syntax_equivalent": true
+    },
+    {
+      "path": "visualization/export_sequence.jl",
+      "bytes": 5669,
+      "packaged_sha256": "54ea08b76221fb2071d7ace6fada2367804e3484264d91364f00e109e89bf369",
+      "source": "Reconnection-Analysis/visualization/export_sequence.jl",
+      "source_sha256": "6259b36fe3c8af8bc33e449581c3135483fd215e3706b7fe73bd07d0c4f0395b",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "6e8ee73eb52ba2622a00f1a8a611b42b42b560be35b9287d796efead3fd306a3"
+    },
+    {
+      "path": "visualization/export_volume.jl",
+      "bytes": 21035,
+      "packaged_sha256": "4961aa01d64cbc61b4835f13b13fbe565f939baae33dca7b98892b8b0ac7b64e",
+      "source": "Reconnection-Analysis/visualization/export_volume.jl",
+      "source_sha256": "4961aa01d64cbc61b4835f13b13fbe565f939baae33dca7b98892b8b0ac7b64e",
+      "byte_identical": true,
+      "source_version_controlled": true,
+      "executable_julia_syntax_equivalent": true,
+      "normalized_ast_sha256": "551e11810549697ff0037ed8af68b7f33134606332c207ab505c6ed7cf92b382"
+    },
+    {
+      "path": "visualization/movie_labels.py",
+      "bytes": 5090,
+      "packaged_sha256": "d6a7b0b5082e838f17539699b48a8d42cfea1ef25dd957dc45bd953f5ed95a86",
+      "source": "Reconnection-Analysis/visualization/movie_labels.py",
+      "source_sha256": "29b9ab6ce3ce4416ee1c8e0735e645eb644763e7c531328efe8389a261d6c3b6",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_python_syntax_equivalent": true
+    },
+    {
+      "path": "visualization/movie_timeline.py",
+      "bytes": 2997,
+      "packaged_sha256": "54c5d27b0b89c50833827558c1984ee7afad1facab6ed6b79f93094b06d0d316",
+      "source": "Reconnection-Analysis/visualization/movie_timeline.py",
+      "source_sha256": "5239948c092021141151a9226011611abffd74e2426b12e32a19f0e41f0ebc5e",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_python_syntax_equivalent": true
+    },
+    {
+      "path": "visualization/package_web.py",
+      "bytes": 2553,
+      "packaged_sha256": "89f714c48c9dcf1cc7bdc3724ecbea5f87f1403f2076c06b6f92289c2864097b",
+      "source": "Reconnection-Analysis/visualization/package_web.py",
+      "source_sha256": "4ed2590988e2a443e752451bb14d7769bce121ecb9d77569909ce1164e3b6691",
+      "byte_identical": false,
+      "source_version_controlled": true,
+      "executable_python_syntax_equivalent": true
+    },
+    {
+      "path": "visualization/style.json",
+      "bytes": 40914,
+      "packaged_sha256": "4a52ca6df492dcc8ced0e2d7f842fcb31a963015787b3f40b5851cba26565748",
+      "source": "Reconnection-Analysis/visualization/style.json",
+      "source_sha256": "4a52ca6df492dcc8ced0e2d7f842fcb31a963015787b3f40b5851cba26565748",
+      "byte_identical": true,
+      "source_version_controlled": true
+    },
+    {
+      "path": "visualization/verify_volume_products.py",
+      "bytes": 6453,
+      "packaged_sha256": "d3fefe4de0dfe9463df3d653abb5ce03e58922ec07c6bb5f99e9315d1a748701",
+      "source": "Reconnection-Analysis/visualization/verify_volume_products.py",
+      "source_sha256": "d3fefe4de0dfe9463df3d653abb5ce03e58922ec07c6bb5f99e9315d1a748701",
+      "byte_identical": true,
+      "source_version_controlled": true,
+      "executable_python_syntax_equivalent": true
+    },
+    {
+      "path": "visualization/web/index.html",
+      "bytes": 5927,
+      "packaged_sha256": "4eb03bbfd67662d4d0a5b39e0c0e7db55201aa6eaa8ab139b41ed07507dc7d9a",
+      "source": "Reconnection-Analysis/visualization/web/index.html",
+      "source_sha256": "4eb03bbfd67662d4d0a5b39e0c0e7db55201aa6eaa8ab139b41ed07507dc7d9a",
+      "byte_identical": true,
+      "source_version_controlled": true
+    },
+    {
+      "path": "visualization/web/viewer.js",
+      "bytes": 13329,
+      "packaged_sha256": "56bb8814ea85fc2d647da4960000bb04ab73d0c4863e07a5b6688802c3988c76",
+      "source": "Reconnection-Analysis/visualization/web/viewer.js",
+      "source_sha256": "2ff62002d2fb14138229683457736ff9069c8f3e4eb30809e41c02646f8036bd",
+      "byte_identical": false,
+      "source_version_controlled": true
+    }
+  ]
+}

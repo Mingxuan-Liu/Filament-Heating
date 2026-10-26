@@ -1,0 +1,61 @@
+cache_path = "/work2/10637/mingxuanliu/stampede3/temperature-energetics/1024_eta8e-4/latest-3611288/cache/1024_eta8e-4/temperature_energetics/00050.h5"
+pdf_sha256 = "cb1de1e5a682c62e21eb2d3d7488be127767956c2170c6a0794c5bfdca75001c"
+reduction_seconds = 484.428484916687
+process_peak_rss_bytes = 0xa0873000
+memory_budget_bytes = 1.00403263488e11
+total_entrypoint_seconds = 588.8497171401978
+startup_preflight_seconds = 47.14738917350769
+snapshot = 50
+time_code = 5.0
+temporal_averaging = false
+grid = [1024, 1024, 1024]
+render_seconds = 50.55312895774841
+pdf_path = "/home1/10637/mingxuanliu/Paper/figures/temperature_resolved_energetics.pdf"
+resident_batch_cells = 2097152
+partition = "skx-dev"
+other_figures = false
+cache_sha256 = "37299a7ded12ed1378996399d4de65596db7bcee814b7c6ec6ccccde10994e8b"
+time_eddy = 2.3695113221888398
+history_validation = "pass"
+threads = 48
+status = "complete"
+account = "TG-PHY250146"
+preview_sha256 = "0df00af96e492870c7f91a3efd484e95c077430026042ef88e69a379eaa15fb6"
+batch_blocks = 8
+selection = "Unique latest out2 HDF5 Time; one instantaneous snapshot only"
+memory_estimate_bytes = 9.154461696e9
+created_utc = "2026-10-18T16:00:22.798"
+preview_path = "/work2/10637/mingxuanliu/stampede3/temperature-energetics/1024_eta8e-4/latest-3611288/preview/temperature_resolved_energetics.png"
+snapshot_bytes = 68725938584
+run = "1024_eta8e-4"
+code_sha256 = "a6214b6780369b4ce1fb1f38e114f60f634182cc062eaf0ed1913719bf99f48d"
+job_id = "3611288"
+snapshot_file = "1024_eta8e-4.out2.00050.athdf"
+
+[source_hashes]
+normalization_audit_reference_only = "d2e33d57693ab39b83d385c21544abbe07a2d0c77449a9ca7819848a1ff87ab4"
+history = "be840204cbba96610ed859b945d2e55e3342721434e9ae9b77fa124c10f3020f"
+maintained_pgen_reference_only = "3b69db4281decf2de0d9cfe0d1ad84a061e691a061ac54fbf30a3224a7d10934"
+athinput = "ea7e73eaa68ffc0744b831df913dc1c79dc658fef0bdc6ea460fd551af0945c9"
+cooling_table = "33dc1c533ee8b91b00ef2481cffca9b6f5f4e594dad0182b0523606fb0f595e3"
+snapshot = "aaf4b921b73fb97352eba00f45c07845493d523ab39918bb7ab153c438665d00"
+earlier_method_validation_reference_only = "3e142831ba51b332b81f915f9515fd7052dae503ea9d80278c3b463d1a4ce0aa"
+
+[performance]
+observed_thread_ids = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49]
+parallelism = "Worker-local compensated additive sums; serial HDF5/hash/render; fixed-order merge"
+resident_batch_cells = 2097152
+workers_requested = 48
+merge_seconds = 0.544389923
+hdf5_read_seconds = 38.52913475499999
+source_hash_seconds = 420.68111898
+compute_seconds = 18.016411996000006
+workers_used = 48
+batch_blocks = 8
+
+[presentation_sources]
+"Project.toml" = "22cb74123a5c196309c72d1e713106d7caa911378b2628db6923eb3a105f39e0"
+"production/apj_style.jl" = "55badb78fcffb58bdfb4831b9c54bb7a2abd6e701b2732014ba7a5fd1f210d5a"
+"production/temperature_energetics_latest.jl" = "d13fafe63ba3053afd03d6db0a6060685ac6f954a541e0d2badb9c422a1f8d92"
+"Manifest.toml" = "e8d280efde579490ff8175558c64c0fdc2a8d558f5206e63fd7ae96dc566ea3b"
+"production/temperature_energetics.jl" = "45d9760af7c5cff28823150aff631a557139d5241d03ed17685deca833864bce"

@@ -1,0 +1,69 @@
+Native emissivity slice: 512_eta2e-3, snapshot 00010
+Analysis date: 2026-10-05
+
+This diagnostic uses the same raw snapshot, fiducial schure_fi Halpha prescription,
+0.5-2 keV X-ray table and unchanged configuration as the correlation test.
+The x1-x2 slice is a single native cell layer at z=-0.0078125 kpc (Julia k=256),
+code time 10.0 = 4.73902264 eddy times. The native cell width is 15.625 pc.
+No projection, spatial smoothing, or interpolated field resampling was applied.
+
+SELECTION AND DISPLAY
+The close-up is selected using temperature alone. Label 4-connected T<30000 K
+components in the displayed plane; choose the largest component (5258 cells),
+then its deepest interior cell, the shorter Cartesian cold crossing through
+that cell, and the positive-direction boundary. The component labels do not wrap
+across the displayed plane edges; this is not a 3-D structure catalogue.
+Core coordinates (zero-based x,y indices): (178,307).
+The selected x crossing has cold cells 156 through 195 at y=0.8046875 kpc.
+The reference boundary is the cell face x=-0.9375 kpc between cold cell 195
+and warm/hot cell 196. The 32x32 close-up spans 500x500 pc.
+No emissivity value or Halpha/X-ray separation enters this selection rule.
+
+The overview marks the selected region on both emissivity maps and a temperature
+slice. Both overview and close-up use nearest-cell display. The white contour
+traces the boundary of the T<30000 K cell mask; it is not a measured physical
+interface width. Each emission channel uses the configured 3-dex logarithmic
+stretch below its own full-plane 99.5th percentile. Thus overlay colours compare
+positions; they must not be read as a band luminosity ratio. The separate maps
+have physical emissivity colour bars in erg cm^-3 s^-1. The profile uses the
+original linear emissivities divided by each band's maximum along that line.
+
+MEASURED LOCAL ORDERING
+At the selected boundary, Halpha is brightest on the cold side and X-rays
+on the hot side. Their line maxima are:
+Halpha: distance -7.8125 pc from the boundary face,
+        T=1.863624352047e+04 K,
+        emissivity=4.816981395890e-25 erg cm^-3 s^-1.
+X-ray:  distance +23.4375 pc from the boundary face,
+        T=3.023903666195e+06 K,
+        emissivity=9.421497835670e-26 erg cm^-3 s^-1.
+Peak separation: 31.2500 pc = 2 native cells along x.
+This is a local, coordinate-axis separation, not a surface-normal skin thickness,
+a population statistic, or a convergence result. The native pixels are retained
+so the limited spatial sampling is explicit. Both peak temperatures exceed
+10000 K; colder pixels in the figure still carry the established table-clamp caveat.
+
+VALIDATION
+67 locations (64 fixed-seed positions plus the interface cells) were read directly
+from Athena MeshBlocks with h5py independently of the Julia midplane reader.
+Density, pressure and coordinates match exactly; temperatures agree to 1e-14
+relative tolerance. The plotted line matches the saved emissivity cache to TSV
+rounding precision, and its cold/hot side labels agree with the temperature mask.
+All emissivities are finite and nonnegative. The PNGs were visually inspected.
+No shared reader, emissivity kernel, table or configuration was changed, so the
+full emission test suite was not repeated for this diagnostic-only addition.
+
+OUTPUTS (relative to Reconnection-Analysis)
+results/emission/512_eta2e-3/slices/emissivity_slice_schure_fi_00010_closeup.png
+results/emission/512_eta2e-3/slices/emissivity_slice_schure_fi_00010_overview.png
+results/emission/512_eta2e-3/slices/emissivity_midplane_schure_fi_00010.h5
+results/emission/512_eta2e-3/slices/emissivity_slice_schure_fi_00010_profile.tsv
+results/emission/512_eta2e-3/slices/emissivity_slice_schure_fi_00010_metadata.json
+results/emission/512_eta2e-3/slices/slice_validation.json
+
+REPRODUCTION (from Reconnection-Analysis)
+julia --startup-file=no --project=. -t 2 scripts/export_emissivity_slice.jl 512_eta2e-3 10
+python3 scripts/plot_emissivity_slice.py
+Configuration SHA256: 3c68c0b1ba9a0a74ce3f6a688993dd331a9fdd3837903c36c2c5b6392dbec30f
+Snapshot identity and table hashes are retained in the HDF5 cache and metadata;
+the full raw-file SHA256 remains in the preceding correlation-test report.

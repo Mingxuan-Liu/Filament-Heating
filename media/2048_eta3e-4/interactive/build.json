@@ -1,0 +1,15 @@
+{
+  "export_id": "45e86fde50080dd74cb4c799d368a37291512693c03a78c80d88b671bee2ffd3",
+  "files_sha256": {
+    "index.html": "4eb03bbfd67662d4d0a5b39e0c0e7db55201aa6eaa8ab139b41ed07507dc7d9a",
+    "viewer.js": "2ff62002d2fb14138229683457736ff9069c8f3e4eb30809e41c02646f8036bd",
+    "style.json": "4a52ca6df492dcc8ced0e2d7f842fcb31a963015787b3f40b5851cba26565748",
+    "manifest.json": "df59e9d8f7224ae3076804e9a67e9343a96bd9a1e0cb9ace4e44a9c55cfa9bc5",
+    "number_density.f32": "970bdbec30fdfdc4cfdd6e10dd5e7f5c4698b17817a235f5bf329573a81c105e",
+    "temperature.f32": "c9388fab5732cbeaaa546436e75602e054ff615bb8450384a7e2f6aa6f7bc886",
+    "plasma_beta.f32": "8ca2fb5f7b2c9423a14940586fe48a0fd93b0b1ab935bf1065181fb998be9acb",
+    "halpha.f32": "d29ef1ad62fca5c421351fe6e77f23a9a9b837008f86def6995ecdb9ea44c5f2",
+    "ohmic_heating.f32": "ff846945f4059fdf681656e515b94fb30087bbb01790f821797871c20ecc57e2",
+    "viscous_heating.f32": "054f1de48abdcdc011c8d5b7bc54ef35fbe482a414463be6bc99a7fe7bd7de72"
+  }
+}
