@@ -58,27 +58,3 @@ output directories. The `scripts/volume_ffmpeg.sh` helper uses the pinned Julia
 FFmpeg library through `volume_julia.sh`; it expects the original `WORK`/`JULIA_ROOT`
 environment. An installed ffmpeg executable can be passed to the renderer directly
 with `--ffmpeg`.
-
-## Sharing through GitHub
-
-A GitHub README can show the PNG and link to the movie. GitHub supports uploaded
-video attachments, with a 10 MB limit for free-plan videos and 100 MB for paid
-plans. A relative MP4 link in a README should be treated as a download link,
-rather than a guaranteed inline player. [Attachment documentation](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/attaching-files)
-
-The interactive viewer cannot execute inside a README because GitHub filters
-scripts and iframes. Host the unchanged viewer directory on GitHub Pages and
-link to it, or distribute its ZIP and use the local-server command above.
-[Markdown restrictions](https://github.github.com/gfm/#disallowed-raw-html-extension-)
-and [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages)
-
-For a release, attach the MP4 and the prepared `dist/interactive.zip` as download
-assets. Releases accept individual assets below 2 GiB. The ZIP is kept outside
-tracked source to avoid duplicating the viewer payload. No release or website
-has been published by this preparation. [Release limits](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases)
-
-The 58.35 MiB movie fits GitHub's 100 MiB Git file limit but exceeds its 50 MiB
-warning threshold and 25 MiB browser-upload limit. GitHub Pages permits a 1 GB
-site with a soft 100 GB/month bandwidth limit. These limits were checked on
-2026-10-26. [File limits](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github)
-and [Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)
