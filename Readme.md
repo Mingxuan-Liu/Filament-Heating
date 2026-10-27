@@ -1,161 +1,128 @@
 # Filament Heating
 
-Analysis and visualization code for **Current Sheets and Dissipative Heating of
-Cold Gas in Multiphase Plasmas**, by Mingxuan Liu and collaborators. This repository
-contains the scripts behind the figures and numerical measurements in the
-October 25, 2026 manuscript, together with the production movie and interactive
-volume viewer.
-
-The analysis measures saved Ohmic and viscous heating in radiatively cooling
-MHD simulations. `production/` contains the paper plots and their reductions.
-The shared readers, units, and numerical kernels remain at the repository root.
-The directory layout and scientific calculations are preserved from the working
-analysis repository. Exploratory emission campaigns, obsolete setup material,
-private drafting files, logs, and simulation outputs are excluded.
+This repository accompanies our paper **Current Sheets and Dissipative Heating
+of Cold Gas in Multiphase Plasmas**. We use Athena++ simulations of radiatively
+cooling, magnetized turbulence to study how Ohmic and viscous dissipation heat
+gas at different temperatures. The code here produces the figures and numerical
+measurements in the paper, as well as the synthetic emission and volume
+visualizations shown below.
 
 [![Density, temperature, plasma beta and Hα](media/2048_eta3e-4/four_fields.png)](media/README.md)
 
-[Download the 1024³ evolution movie](media/1024_eta8e-4/evolution.mp4) ·
-[Interactive viewer instructions](media/README.md)
+[Evolution movie](media/1024_eta8e-4/evolution.mp4) ·
+[Interactive viewer and rendering guide](media/README.md)
 
-## Install
+## Getting started
 
-Use Julia **1.12.0**, the version recorded in `Manifest.toml`. Run commands from
-this repository's root directory. Keep the supplied manifest rather than updating
-packages when reproducing the paper.
+The analysis is written in Julia. We use Julia **1.12.0**, with package versions
+recorded in `Project.toml` and `Manifest.toml`. From the repository directory,
+install the dependencies and run the tests with
 
 ```sh
 julia --startup-file=no --project=. -e 'using Pkg; Pkg.instantiate()'
 julia --startup-file=no --project=. test/runtests.jl
 ```
 
-The default tests use synthetic inputs. The separate
-`temperature_energetics_physics.jl` checks require run inputs and are not part of
-this default command.
+The tests use small synthetic datasets. Figures are drawn with CairoMakie using
+the fonts in `fonts/`. The optional PDF checks use Poppler (`pdfinfo`, `pdffonts`)
+and Python with Pillow.
 
-Figure rendering uses CairoMakie and the bundled fonts. Mechanical PDF checks
-also use Poppler (`pdfinfo`, `pdffonts`) and Python with Pillow. Rendering
-precomputed 3-D exports needs ParaView's `pvbatch` Python and ffmpeg with H.264
-support; opening the existing viewer or playing the movie needs neither Julia
-nor ParaView.
-
-## Data and output locations
-
-Simulation data are available from Mingxuan Liu (mgxnliu@umich.edu) upon reasonable
-request, as stated in the manuscript. This repository does not contain the raw
-simulation volumes or the complete reduced-cache collection. Request the relevant
-run directories or paper caches before attempting a full rebuild.
-
-The existing layout is retained:
-
-```text
-parent/
-├── Data/<run>/              # athinput, cooling table, history and .athdf files
-├── Filament-Heating/        # this repository
-│   ├── production/cache/   # reduced HDF5 products, ignored by Git
-│   ├── production/preview/ # rendered PNGs, ignored by Git
-│   └── results/            # diagnostic products, ignored by Git
-└── Paper/figures/           # paper PDFs
-```
-
-Each run needs its own input deck, matching cooling table, history, and selected
-snapshots. The reader resolves uniform refinement from HDF5 metadata and rejects
-mixed-level AMR. A run name alone does not establish its physical parameters.
-
-For another data location, use the existing overrides:
-
-```sh
-export RECON_MACHINE=local
-export RECON_DATA_ROOT=/absolute/path/to/Data
-# Optional output overrides:
-export APJ_FIG_DIR=/absolute/path/to/Paper/figures
-export APJ_CACHE_DIR=/absolute/path/to/reduced-caches
-export APJ_PREVIEW_DIR=/absolute/path/to/previews
-```
-
-The prepared owner checkout has an ignored `local.env` file pointing to the
-existing research data and paper directory. `source local.env` activates those
-paths. It is not part of a public clone. Tests and validation renders use separate
-temporary/output directories.
-
-## Reproduce the figures
-
-Two figures can be drawn immediately from the measured convergence table included
-in `production/runs.jl`:
+To try the plotting code immediately, draw the two convergence figures from
+the measurements stored in `production/runs.jl`:
 
 ```sh
 julia --startup-file=no --project=. production/make_all.jl \
   --stage plot --production --figs dissipation_convergence,numerical_dissipation
 ```
 
-With the complete paper caches installed under `production/cache/`, render the
-eleven figures handled by the main driver:
+The PDFs will appear in `../Paper/figures/`, with PNG previews in
+`production/preview/`. Run the commands below from the repository directory too.
 
-```sh
-PAPER_FIGURES=cooling_equilibria,snapshot_maps,profiles_volume,magnetic_spectra,numerical_dissipation,dissipation_convergence,heating_cooling_volume,survey_history,profiles_mass,heating_cooling_mass,phase_diagrams
-julia --startup-file=no --project=. -t auto production/make_all.jl \
-  --stage plot --production --figs "$PAPER_FIGURES"
+## Simulation data and file locations
+
+For the simulation data or reduced data used to plot the paper figures, please
+contact me at [mgxnliu@umich.edu](mailto:mgxnliu@umich.edu).
+
+The scripts expect the following directory layout. Each run directory contains
+its Athena++ input file (`athinput.*`), cooling table, history file (`*.hst`),
+and snapshots (`*.athdf`).
+
+```text
+parent/
+├── Data/
+│   ├── 1024_eta8e-4/
+│   └── ...
+├── Filament-Heating/
+│   ├── production/cache/
+│   ├── production/preview/
+│   └── results/
+└── Paper/figures/
 ```
 
-The default driver also offers `heating_correlation.pdf`, a supporting diagnostic
-that is not a numbered figure in this manuscript. Figure 11 has its separate
-entry point under “Reduce raw inputs” below; it is not part of the main driver's
-default build.
+If your data are elsewhere, set their location before running Julia:
 
-| Paper figure | Output PDF | Source |
-|---|---|---|
-| 1 | `cooling_equilibria.pdf` | `production/cooling_equilibria.jl` |
-| 2 | `snapshot_maps.pdf` | `production/snapshot_maps.jl` |
-| 3 | `profiles_volume.pdf` | `production/profiles.jl` |
-| 4 | `magnetic_spectra.pdf` | `production/magnetic_spectra.jl` |
-| 5 | `numerical_dissipation.pdf` | `production/dissipation_convergence.jl` |
-| 6 | `dissipation_convergence.pdf` | `production/dissipation_convergence.jl` |
-| 7 | `heating_cooling_volume.pdf` | `production/profiles.jl` |
-| 8, Appendix A | `survey_history.pdf` | `production/survey_history.jl` |
-| 9, Appendix B | `profiles_mass.pdf` | `production/profiles.jl` |
-| 10, Appendix B | `heating_cooling_mass.pdf` | `production/profiles.jl` |
-| 11, Appendix C | `temperature_resolved_energetics.pdf` | `production/temperature_energetics_latest.jl` |
-| 12, Appendix D | `phase_diagrams.pdf` | `production/phase_diagrams.jl` |
+```sh
+export RECON_DATA_ROOT=/path/to/Data
+```
 
-Figure 2 uses the latest eligible `2048_eta3e-4` midplane. The other single-run
-figures use `1024_eta8e-4`; the spectrum and history survey use the nine 512³ runs
-listed in `production/runs.jl`. The final fiducial state is snapshot 00050 at code
-time 5.0. Appendix C uses that state alone.
+The output locations can also be changed with `APJ_FIG_DIR`, `APJ_CACHE_DIR`,
+and `APJ_PREVIEW_DIR`. Diagnostic scripts write their results under `results/`.
 
-**Available-input limits.** At extraction, the owner's local files lacked the
-2048³ slice cache/raw snapshot for Figure 2 and eight of the nine spectrum caches
-for Figure 4. The public source supports these figures, but the saved PDFs do not
-supply their numerical inputs. These two figures were not claimed as complete
-local reproductions. The available owner caches were copied into the ignored
-cache directory for local use, not silently substituted with development runs.
+## Reproducing the paper figures
 
-## Reduce raw inputs
+The figure workflow has two steps. First, the scripts read the simulation data
+and save smaller HDF5 files containing the quantities needed for plotting. We
+call these files caches, and store them in `production/cache/`. The plotting
+scripts then read these caches to make the figures. This lets you redraw a
+figure without reading the full three-dimensional simulation again.
 
-Check availability and memory before reduction:
+For a complete analysis, first check the input files and estimated memory use:
 
 ```sh
 julia --startup-file=no --project=. production/make_all.jl \
-  --stage preflight --production --figs "$PAPER_FIGURES"
+  --stage preflight --production
 ```
 
-On a suitable compute machine, `--stage all --force` recomputes reductions and
-renders the selected products. `--stage plot` reads caches even when `--force`
-is supplied. Full-volume 1024³ reductions are substantial; use the preflight
-estimates and keep FFTW plans single-threaded as implemented.
+Then run the reduction and plotting on a machine with the required memory:
 
 ```sh
 julia --startup-file=no --project=. -t auto production/make_all.jl \
-  --stage all --force --production --figs "$PAPER_FIGURES"
+  --stage all --production
 ```
 
-The 2048³ map has a bounded midplane route:
+Once the caches are available, redraw the figures with
 
 ```sh
-julia --startup-file=no --project=. -t auto production/make_all.jl \
-  --stage all --production --figs snapshot_maps --force
+julia --startup-file=no --project=. production/make_all.jl \
+  --stage plot --production
 ```
 
-For a new, latest-state Figure 11 calculation:
+Use `--figs` to select a plot from the table below, or a comma-separated list of
+plots. For example, `--figs profiles_volume` draws the volume-weighted profiles.
+Add `--force` to a reduction command when you want to recompute an existing cache.
+
+| Paper figure | Quantity shown | Plot name |
+|---|---|---|
+| 1 | Cooling curve and thermal equilibria | `cooling_equilibria` |
+| 2 | Snapshot maps | `snapshot_maps` |
+| 3 | Volume-weighted temperature profiles | `profiles_volume` |
+| 4 | Magnetic power spectra | `magnetic_spectra` |
+| 5 | Numerical dissipation | `numerical_dissipation` |
+| 6 | Dissipation convergence | `dissipation_convergence` |
+| 7 | Volume-weighted heating and cooling | `heating_cooling_volume` |
+| 8, Appendix A | Evolution of the simulation survey | `survey_history` |
+| 9, Appendix B | Mass-weighted temperature profiles | `profiles_mass` |
+| 10, Appendix B | Mass-weighted heating and cooling | `heating_cooling_mass` |
+| 11, Appendix C | Temperature-resolved energetics | Separate command below |
+| 12, Appendix D | Phase diagrams | `phase_diagrams` |
+
+`--production` selects the runs used in the paper. Most single-run figures use
+`1024_eta8e-4`, while the snapshot maps use `2048_eta3e-4`. The spectra and history
+survey use the nine 512³ runs listed in `production/runs.jl`. The full plotting
+command also draws the supplementary `heating_correlation.pdf` diagnostic.
+
+Figure 11 has a separate entry point that processes the latest saved state of
+the fiducial run:
 
 ```sh
 julia --startup-file=no --project=. -t auto production/temperature_energetics_latest.jl \
@@ -164,76 +131,59 @@ julia --startup-file=no --project=. -t auto production/temperature_energetics_la
   --run 1024_eta8e-4 --expected-grid 1024
 ```
 
-This selects the unique latest saved HDF5 time. To reproduce the manuscript,
-the selected state must be 00050/time 5.0; later data would produce a new result.
-The reducer streams bounded MeshBlock batches and merges additive powers,
-mass, and volume before forming ratios. It never averages states in time.
+For the paper, this state is snapshot `00050` at code time `5.0`. The output is
+`temperature_resolved_energetics.pdf`. This calculation also saves phase
+fractions and powers integrated within temperature bins alongside its cache.
 
-Comment cleanup changes source-byte hashes. Use fresh campaign directories
-for new work. Do not relabel old caches with new hashes. The normal energetics
-loader rejects mismatched code and input hashes. Other production caches have
-less comprehensive schema/input checks, so recompute them after scientific changes.
+## Finding your way through the code
 
-The copied Slurm scripts are examples from the owner's environment. They require
-the owner's `~/setup` files and allocations. The ApJ wrapper explicitly uses
-`--account=TG-PHY260428`; the dedicated Figure 11 script retains the owner's
-`TG-PHY250146` exception. Other users must supply their own authorized account and
-site configuration. No cluster job is submitted by installation or tests.
-Consult the current [Stampede3 guide](https://docs.tacc.utexas.edu/hpc/stampede3/)
-before adapting these examples; stored settings are not a statement of live queue
-limits or allocation availability.
+| Files | Purpose |
+|---|---|
+| `file_reader.jl`, `machine.jl` | Read Athena++ outputs and locate run directories. |
+| `parameters.jl`, `field_deriver.jl` | Define physical units, cooling and heating rates, and derived fields. |
+| `production/runs.jl` | Select runs and snapshots, and store the measured convergence data. |
+| `production/reduce.jl`, `production/cache_io.jl` | Reduce simulation data and read the resulting HDF5 caches. |
+| `production/*.jl`, `production/apj_style.jl` | Draw the paper figures and set their shared plotting style. |
+| `diagnosis.jl`, `compare_spectrum.jl` | Measure velocity statistics, pressure work, history budgets, and spectra. |
+| `emissivity.jl`, `emission_config.toml`, `tools/` | Calculate synthetic emission and generate its coefficient tables. |
+| `paraview_export.jl`, `visualization/`, `render_steady_state.py` | Export volumes, render images and movies, and build the browser viewer. |
+| `setups/` | Athena++ problem generator, cooling table, and emission-table inputs. |
 
-## Measurements and supplementary analysis
+The heating analysis uses the Ohmic and viscous rates saved by Athena++.
+`parameters.jl` supplies the unit conversions and the applied uniform-heating
+normalization. Cooling is evaluated as $n_e n_H\Lambda(T)$ using each run's
+cooling table. Signed pressure work is measured separately from dissipation.
+These shared definitions are used by both the paper figures and the diagnostic
+scripts.
 
-`diagnosis.jl` is retained for RMS velocities and signed pressure-work measurements;
-`compare_spectrum.jl` supports the history tables and spectral comparisons.
-They share the production numerical kernels but generate diagnostic reports.
+## Emission and volume visualizations
 
-The Figure 11 reducer writes the instantaneous phase fractions and bin-integrated
-power ratios alongside its cache. `production/tools/conv_point.jl` prints
-remeasured history rows for review; it does not replace the frozen
-`CONVERGENCE_RUNS` table automatically. The numerical diffusivity thresholds in
-the paper are heuristic spectral comparisons, not an automated fit in this code.
+The emission scripts use density and temperature to calculate intrinsic Hα and
+soft-X-ray emissivities. The coefficient tables are included in
+`setups/emissivity_tables/`, and `emission_config.toml` selects the prescription.
+Use the bundled tables for the paper visualizations. The [table-generation
+guide](tools/README.md) explains how to regenerate them with AtomDB.
 
-The main scientific conventions are retained in the source: cooling uses
-`n_e n_H Λ`, heating uses the saved in-situ Ohmic/viscous fields, and the historical
-applied thermostat factor remains explicit. Pressure work is signed and separate
-from dissipation. Volume means, mass means, means of cell ratios, and ratios of
-integrated powers are distinct. History error bars describe ±3σ temporal scatter.
-The Hα selection is inclusive from 8000 to 30000 K; emissivity coefficients clamp
-below 10000 K, which limits interpretation of the synthetic Hα emission.
+To make a visualization, `paraview_export.jl` evaluates the fields and exports
+them for ParaView and the browser viewer. `render_steady_state.py` draws the
+volume images and movies. Rendering uses ParaView's `pvbatch` with NumPy, Pillow,
+and Matplotlib; movie encoding uses ffmpeg. The [rendering guide](media/README.md)
+gives the commands for the still images, evolution movie, and interactive viewer.
 
-## Movie and interactive volume
-
-The included movie shows the `1024_eta8e-4` evolution at 2880 × 2160 pixels,
-30 frames/s for 30 seconds. The interactive viewer uses 128³ display cells derived
-from the native 2048³ `2048_eta3e-4` snapshot 00056. It offers six field toggles
-and a labelled cutaway. Display opacity is illustrative, and temporal movie
-dissolves blend images rather than physical states.
-
-GitHub README rendering does not execute the viewer's JavaScript. Serve the
-included files locally or publish the same folder with GitHub Pages:
+The shared movie shows the `1024_eta8e-4` evolution. The viewer uses a 128³
+display grid averaged from the native 2048³ `2048_eta3e-4` snapshot `00056`.
+You can explore it immediately by starting a local web server:
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory media/2048_eta3e-4/interactive
 ```
 
-Open <http://127.0.0.1:8000/> in a WebGL2-capable browser. The movie is linked as a
-download above; an ordinary repository MP4 link is not promised to render as an
-inline README player. A tagged GitHub Release can distribute the MP4 and a ZIP
-of the viewer. The prepared local checkout includes `dist/interactive.zip` for
-that purpose. See [media documentation](media/README.md) for verified asset
-identities, rendering commands for precomputed exports, and GitHub's hosting limits.
-The emission tables and tools for generating synthetic Hα fields are not included.
+Open <http://127.0.0.1:8000/> in a WebGL2-capable browser. The controls select
+fields, adjust opacity, rotate the volume, and open a spatial cutaway.
+The same viewer folder can be hosted on GitHub Pages.
 
 ## Licensing
 
-The original code is licensed under the [BSD 3-Clause License](LICENSE).
-It permits use, modification, and redistribution, including commercial use,
-provided the copyright and license notices are retained. The authors' names
-cannot be used to imply endorsement without permission.
-
-The Athena++-derived problem generator retains its copyright notice and
-[upstream BSD 3-Clause license](setups/LICENSE). Bundled fonts retain their
-[own licenses](fonts/README.md); dependencies retain theirs. The software license
-is separate from the license chosen for the manuscript on arXiv.
+The code is released under the [BSD 3-Clause License](LICENSE). The
+Athena++-derived problem generator retains its [upstream license](setups/LICENSE),
+and the bundled fonts retain their [own licenses](fonts/README.md).

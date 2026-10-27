@@ -1,6 +1,6 @@
 # Paper figures
 
-See the [repository guide](../Readme.md#reproduce-the-figures) for the complete
+See the [repository guide](../Readme.md#reproducing-the-paper-figures) for the complete
 figure map, input requirements, and commands. Run entry points from the repository
 root. `make_all.jl` separates preflight, reduction, plotting, and PDF verification;
 `apj_style.jl` defines the shared presentation.
