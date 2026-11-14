@@ -1,13 +1,13 @@
 # Filament Heating
 
+[![Volume rendering of temperature, magnetic field strength, and Ohmic heating in the 2048³ simulation](media/2048_eta3e-4/filament_cover_2048_ohmic.png)](media/README.md)
+
 This repository accompanies our paper **Current Sheets and Dissipative Heating
 of Cold Gas in Multiphase Plasmas**. We use Athena++ simulations of radiatively
 cooling, magnetized turbulence to study how Ohmic and viscous dissipation heat
 gas at different temperatures. The code here produces the figures and numerical
 measurements in the paper, as well as the synthetic emission and volume
 visualizations shown below.
-
-[![Density, temperature, plasma beta and Hα](media/2048_eta3e-4/four_fields.png)](media/README.md)
 
 [Evolution movie](media/1024_eta8e-4/evolution.mp4) ·
 [Interactive viewer and rendering guide](media/README.md)
