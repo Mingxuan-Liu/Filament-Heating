@@ -1,6 +1,5 @@
 # julia --startup-file=no --project=. test/test_temperature_energetics.jl
-# Development fixtures and residual reports belong under test/ and results/.
-using Test, Random, TOML, Printf
+using Test, Random, Printf
 include(joinpath(@__DIR__, "..", "production", "temperature_energetics_core.jl"))
 using .TemperatureEnergetics
 
@@ -251,15 +250,5 @@ independent_integral(field, volume) = Float64(sum(BigFloat(field[i])*BigFloat(vo
     end
 end
 
-output = joinpath(@__DIR__, "..", "results", "temperature_energetics", "tests")
-mkpath(output)
-report=Dict{String,Any}("scope"=>"Synthetic tests A, B, C, D, E, G; not evolution-solver energy closure",
-    "tolerance_basis"=>"256*eps(Float64) relative, zero absolute tolerance. Inputs are binary64 and sums use compensation; independent references include 256-bit BigFloat dot products. Fixtures have at most 514 cells, without snapshot serialization or model-evaluator error.",
-    "rtol"=>SYNTHETIC_RTOL,"atol"=>0.0,"status"=>"pass","records"=>VALIDATION_RECORDS,
-    "external_tests"=>Dict("F"=>"separate source-prescription/unit test", "H"=>"separate real-snapshot comparison"))
-open(joinpath(output,"synthetic_validation.toml"),"w") do io
-    TOML.print(io,report;sorted=true)
-end
 numeric_records=filter(r->haskey(r,"relative_residual"),VALIDATION_RECORDS)
-@printf("Wrote %d numerical residual records; maximum relative residual %.3e, tolerance %.3e\n",length(numeric_records),maximum(r["relative_residual"] for r in numeric_records),SYNTHETIC_RTOL)
-println("Validation report: ",joinpath(output,"synthetic_validation.toml"))
+@printf("Checked %d numerical residuals; maximum relative residual %.3e, tolerance %.3e\n",length(numeric_records),maximum(r["relative_residual"] for r in numeric_records),SYNTHETIC_RTOL)

@@ -55,11 +55,6 @@ transferred run cache can supply its previously verified effective grid when
 only the input deck and history are available.
 
 
-The `phase_diagrams`, `heating_correlation`, and standalone `magnetic_spectra`
-products remain available through an explicit `--figs` selection. They are not
-part of the standard paper figure set. The temperature-energetics scripts are
-also available as separate diagnostics.
-
 ## Figure 7: magnetic energy spectra
 
 `combined_magnetic_spectra.jl` draws the nine-member 512³ diffusivity survey
@@ -148,6 +143,40 @@ only its comments differ. By default, the renderer requires the bundled
 configuration's digest. `--config-hash` selects the expected digest for plotting
 and retains the emission-table, geometry, units, and array checks. It neither
 rewrites the cache nor changes the reduction's reuse checks.
+
+## Reported measurements
+
+`paper_measurements.jl` reports the volume, mass, and dissipative-heating fractions
+in the inclusive 8000 to 30000 K temperature window. It also reports the Ohmic and
+viscous shares of heating within that window, the heating enhancements per unit
+volume and mass, and the ratio of turbulent injection to domain-wide radiative
+cooling. Each report describes one saved snapshot and writes `measurements.toml`
+and `measurements.md` under `results/paper_measurements/RUN/`.
+
+For the fiducial run, check the latest snapshot and memory requirement before
+reducing its native cells in bounded batches:
+
+```bash
+julia --project=. production/paper_measurements.jl \
+    --run 1024_eta8e-4 --expected-grid 1024 --preflight-only
+julia --project=. -t auto production/paper_measurements.jl \
+    --run 1024_eta8e-4 --expected-grid 1024
+```
+
+The paper uses `out2.00050` at code time `5.0`. To report its cached sums without
+reading the simulation volume, use
+
+```bash
+julia --project=. production/paper_measurements.jl \
+    --cache production/cache/1024_eta8e-4/temperature_energetics/00050.h5
+```
+
+The original paper cache records the reducer digest
+`a6214b6780369b4ce1fb1f38e114f60f634182cc062eaf0ed1913719bf99f48d`.
+When using that transferred cache, append `--code-hash` followed by this digest.
+The option selects the expected source version for reporting; fresh reductions
+and reuse of their caches still require the current code and unchanged inputs.
+Use `--out DIRECTORY` to choose a report directory.
 
 ## Outputs and checks
 

@@ -36,8 +36,6 @@ function inspect_ranges(cfg)
     println("\nT axis: profile bin centres span ", @sprintf("%.2e .. %.2e", minimum(prof(s,:volume,:pdf).T), maximum(prof(s,:volume,:pdf).T)), " T/T0")
     println("\nSPECTRA  kn ", @sprintf("%.2e .. %.2e", minimum(s.spectra.kn), maximum(s.spectra.kn)),
             "   k^5/3 E ", _fmtq(_q(s.spectra.Ek)), "\n           k^5/3 M ", _fmtq(_q(s.spectra.Mk)))
-    println("\nPHASE  counts ", _fmtq(_q(s.phase.H_ohm)), "  (ohm)\n              ", _fmtq(_q(s.phase.H_visc)), "  (visc)")
-    println("       clipped: ohm ", s.attr["phase_n_clipped_ohm"], "  visc ", s.attr["phase_n_clipped_visc"])
     println("\nCOOLING TABLE  T ", @sprintf("%.2e .. %.2e K", minimum(rc.cooling.T), maximum(rc.cooling.T)),
             "   Lambda ", @sprintf("%.2e .. %.2e", minimum(rc.cooling.Lambda), maximum(rc.cooling.Lambda)))
     println("\nHST keys: ", join(sort(String.(collect(keys(rc.hst)))), ", "))

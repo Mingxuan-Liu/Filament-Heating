@@ -12,7 +12,9 @@ CairoMakie.activate!(type = "pdf")
 
 const REPO_ROOT = normpath(joinpath(@__DIR__, ".."))
 
-include(joinpath(REPO_ROOT, "evolution.jl"))
+include(joinpath(REPO_ROOT, "field_deriver.jl"))
+include(joinpath(REPO_ROOT, "parameters.jl"))
+include(joinpath(REPO_ROOT, "file_reader.jl"))
 include(joinpath(REPO_ROOT, "smoothie.jl"))     # spline smoothing used by the spectra figure
 
 # Require bundled fonts to prevent silent font substitution.
@@ -81,7 +83,6 @@ const CONV_FRACTION_STYLE = (
     label_position = (0.04, 0.08),
     label_align = (:left, :bottom),
 )
-const CONV_FRACTION_FULL_STYLE = CONV_FRACTION_STYLE
 
 
 
@@ -99,28 +100,6 @@ function series_colors(n::Integer)
     return [g[t] for t in ts]
 end
 
-"""Fade the first `frac` of a sequential color ramp to white."""
-function white_anchored(name; frac::Real = 0.14)
-    cols = collect(Makie.to_colormap(name))
-    k    = max(2, round(Int, frac * length(cols)))
-    for i in 1:k
-        w = (k - i + 1) / k          # 1 at the foot → 0 where it splices back in
-        cols[i] = Makie.Colors.weighted_color_mean(w, Makie.Colors.RGBA{Float32}(1, 1, 1, 1),
-                                                   Makie.Colors.RGBA{Float32}(cols[i]))
-    end
-    return cgrad(cols)
-end
-
-function black_anchored(name; frac::Real = 0.14)
-    cols = collect(Makie.to_colormap(name))
-    k = max(2, round(Int, frac * length(cols)))
-    for i in 1:k
-        w = (k - i + 1) / k
-        cols[i] = Makie.Colors.weighted_color_mean(w, Makie.Colors.RGBA{Float32}(0, 0, 0, 1),
-                                                   Makie.Colors.RGBA{Float32}(cols[i]))
-    end
-    return cgrad(cols)
-end
 const C_DENSITY_BG = :black
 const DENSITY_AXIS_STYLE = (backgroundcolor=C_DENSITY_BG,
     xtickcolor=:white, ytickcolor=:white, xminortickcolor=:white, yminortickcolor=:white)
@@ -131,18 +110,7 @@ const EMISSION_MAP_STYLE = (
                           "#ED4B41","#FB865E","#FFC39A","#FFE5CA"]),
     slice_xray = cgrad(["#000000","#07132C","#0A2D61","#0855A3","#0E82D9",
                         "#31AEFB","#68D3FF","#9DE6FF","#CEF3FF"]),
-    sb_halpha = cgrad(["#000000","#2C1833","#6B397D","#AA66C2","#E8A6FD","#FBECFF"]),
-    sb_xray = cgrad(["#000000","#022237","#01527E","#0888CC","#87C4FE","#E8F2FE"]),
-    sb_quantiles = (0.40, 0.998),
 )
-const C_DENSITY_MEAN = :white
-const C_DENSITY_CONTOUR = OI.skyblue
-const C_DENSITY_REF = "#A0A0A0"
-const LS_COLD_CONTOUR = :solid
-const DENSITY_FIT_STYLE = (color = :white, linewidth = LW_CURVE, linestyle = :dash)
-const DENSITY_LEGEND_STYLE = (position = :lt, framevisible = false,
-                             labelcolor = :white, backgroundcolor = (:black, 0.8))
-
 const RES_MARKERS = [:circle, :rect, :utriangle, :diamond, :star5]
 res_marker(k::Integer) = RES_MARKERS[mod1(k, length(RES_MARKERS))]
 
@@ -156,9 +124,6 @@ function resolution_style(N::Integer)
 end
 
 # White marker centers distinguish restart runs over lines and error bars.
-const HIGH_RES_SPECTRA_COLORS = Dict(512 => resolution_style(512).color,
-                                     1024 => only(series_colors(1)), 2048 => OI.vermilion)
-
 conv_marker_style(color, restarted::Bool) =
     (color = restarted ? :white : color, strokecolor = color,
      strokewidth = restarted ? LW_MARKER_STROKE : 0.0)
@@ -170,17 +135,13 @@ const CMAP = (
     T      = Reverse(:roma),
     beta   = Reverse(:managua),
     heat   = :magma,  # Ohmic and viscous channels share this map.
-    ratio  = :vik,              # Q/(n_e n_H Λ) (diverging about 1)
-    pressure = :batlow,
-    cellfrac = black_anchored(:magma))
+    ratio  = :vik)  # Heating/cooling ratio, centered on 1.
 
 const CRANGE = (rho    = (1.0e-2, 1.0e2),         # ρ/ρ0
                 T      = (1.0e-3, 1.0e2),         # T/T0
                 beta   = (1.0e-2, 1.0e2),         # β                — symmetric about 1
                 heat   = (1.0e-27, 1.0e-22),  # Ohmic and viscous rates, erg cm⁻³ s⁻¹.
-                ratio  = (1.0e-3, 1.0e3),         # Q/(n_e n_H Λ)    — symmetric about 1
-                cellfrac = (1.0e-7, 2.0e-1))  # Bin occupancy as a fraction of all cells.
-                                                  # Histogram colors use fractions of all cells, including clipped cells in the denominator.
+                ratio  = (1.0e-3, 1.0e3))  # Heating/cooling ratio.
 
 # Shared display limits. Conditional-mean ratios and cell distributions use different ranges.
 """Return limits padded by `pad` decades beyond the labeled decade range."""
@@ -188,7 +149,6 @@ pad_decades(a::Integer, b::Integer; pad::Real = 0.35) = (10.0^(a - pad), 10.0^(b
 
 # Decade ranges include padding to keep tick labels inside the frame.
 const LIMITS = (T       = (6.0e-3, 6.0e1),  # T/T0; physical limits are converted through the run reference T0.
-                                                 # Temperature limits are fixed in kelvin and converted through the run reference T0.
                 T_profile = (6.0e-3, 7.0e1),    # Slightly more room beyond the hot peak
                 pdf     = pad_decades(-4,  1),   # df/dlog10T  1.5e-6 … 1.7e1 (far tail clipped)
                 rho     = pad_decades(-2,  2; pad = 0.6),
@@ -199,12 +159,6 @@ const LIMITS = (T       = (6.0e-3, 6.0e1),  # T/T0; physical limits are converte
                                                  # Early-time high-beta dispersion extends above the displayed range.
                 rate    = pad_decades(-26, -21),  # Mean volumetric rates, erg cm⁻³ s⁻¹.
                 ratio   = (10.0^-3.7, 10.0^2.7),  # Conditional mean of cell heating/cooling ratios.
-                heating_joint = pad_decades(-28, -22),  # cgs rates on both correlation axes.
-                pratio  = pad_decades(-4,  2),  # Cell heating/cooling ratio distribution.
-                                                 # Cell distributions retain wider tails than their conditional means.
-                kn      = (0.92, 450.0),  # kL/(2π) for the 512³ spectra suite.
-                                                 # The wavenumber range covers the 512³ suite.
-                Ek      = pad_decades(-1,  1),   # k^5/3 E(k)  2.3e-1 … 1.9e1
                 Mk      = (10.0^-3.15, 10.0^0.12), # Compensated magnetic energy per unit wavenumber.
                 eta     = (10.0^-4.35, 10.0^-1.6),
                 eta_n   = pad_decades(-5, -2),  # Resistivity for the numerical-dissipation figure.
@@ -306,40 +260,6 @@ function eta_label(eta::Real)
     return isapprox(m, 1.0; atol = 5e-2) ? L"\eta = 10^{%$e}" :
                                            L"\eta = %$(ms)\times 10^{%$e}"
 end
-
-# Temperature energetics display limits; all additive powers remain in the cache.
-const ENERGETICS_PANEL_LEGEND = (position = :lt, nbanks = 1, margin = (54, 3, 3, 3))
-const ENERGETICS_STYLE = (
-    height = 0.93MAX_H, panel_height = 0.23MAX_H,
-    padding = (6, 12, 2, 8), single_height = 0.38MAX_H,
-    xlims = LIMITS.T, cold_xlim_K = (6000.0, 40000.0),
-    cold_ticks_K = [8000.0,10000.0,20000.0,30000.0],
-    power_ylim = (1e40, 1e46), ratio_ylim = (1e-2, 1e2),
-    cold_ratio_ylim = (0.0, 2.0),
-    peak = (color = C_REF, linestyle = :dot, linewidth = LW_REF),
-    reference = (color = C_REF, linestyle = LS_REF, linewidth = LW_REF),
-    window = C_HALPHA,
-    halpha_label_y = 0.965,
-    halpha_label = (align = (:center, :top), color = C_HALPHA_LABEL),
-    power_legend = ENERGETICS_PANEL_LEGEND,
-    ratio_legend = ENERGETICS_PANEL_LEGEND,
-    # Only the top panel divides bin-integrated power by temperature-bin dex width.
-    # The other panels show power/cooling and power/mass.
-    labels = (L"\mathrm{d}Q/\mathrm{d}\log_{10}(T/T_0)\;[\mathrm{erg\,s^{-1}\,dex^{-1}}]",
-              L"Q/L",
-              L"Q/M\;[\mathrm{erg\,g^{-1}\,s^{-1}}]"),
-    xlabel = LBL.T, distribution_label = L"p\;[\mathrm{dex^{-1}}]",
-    channels = (("eta", LBL.ohm, C_OHMIC, LS_DATA),
-                ("nu", LBL.visc, C_VISC, LS_DATA),
-                ("tot", LBL.tot, C_TOTAL, LS_DATA)),
-    extra_power = (("rad", LBL.cool, C_COOL, LS_DATA),
-                   ("bg", LBL.heat_u, C_UNIFORM, LS_UNIFORM)),
-    legend_gap = ROW_GAP,
-    total_legend_title = L"q=\eta J^2+\Phi_{\mathrm{visc}}",
-    legend = (framevisible=false, tellheight=true, titleposition=:left,
-              margin=(0,0,0,0), padding=(0,0,0,0)),
-    bin_styles = (:solid, :dash, :dot),
-)
 
 const APJ_THEME = Theme(
     fontsize = FS_TEXT,

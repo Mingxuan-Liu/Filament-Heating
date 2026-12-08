@@ -1,4 +1,4 @@
-# Compute-only workers. HDF5, hashing, cache writes and CairoMakie stay on the
+# Compute-only workers. HDF5, hashing and cache writes stay on the
 # caller. A worker owns its reusable scratch and compensated additive sums.
 mutable struct TEWorker
     accumulators::NTuple{3,TemperatureEnergetics.Accumulator}

@@ -42,7 +42,7 @@ function emission_fixture(path; bad=:none)
     return (; p,rho,press,dx,lower,nx)
 end
 
-@testset "Intrinsic emission slice and angular intensity" begin
+@testset "Intrinsic emission slice" begin
     limits = EmissionMapDisplayTest.EMISSION_MAP_STYLE.slice_limits
     @test limits == (1e-28, 1e-25)
     @test EmissionMapDisplayTest.slice_stretch([0, 1e-28, 1e-27, 1e-26, 1e-25, 1e-24], limits) ≈
@@ -62,28 +62,19 @@ end
     mktempdir() do tmp
         src=joinpath(tmp,"small.athdf")
         (;p,rho,press,dx,lower,nx)=emission_fixture(src)
-        maps=native_emission_maps(src,p,tables;batch_blocks=3)
-        slice=native_emission_slice(src,p,tables)
-        @test slice.slices == maps.slices
-        @test (slice.nx,slice.level,slice.slice_index,slice.slice_coordinate_kpc) ==
-              (maps.nx,maps.level,maps.slice_index,maps.slice_coordinate_kpc)
-        @test !hasproperty(slice,:projections)
+        maps=native_emission_slice(src,p,tables)
+        @test !hasproperty(maps,:projections)
         @test maps.nx==nx && maps.level==1
         @test maps.slice_index==4
         @test maps.slice_coordinate_kpc==(lower[3]+3.5dx[3])*p.units.length_kpc
         @test maps.x_kpc==(lower[1] .+ ((1:nx[1]).-0.5).*dx[1]).*p.units.length_kpc
         @test maps.y_kpc==(lower[2] .+ ((1:nx[2]).-0.5).*dx[2]).*p.units.length_kpc
-        dl = dx[3]*p.units.length_cgs
         for (n,(channel,tab,column)) in enumerate(((:halpha,tables.halpha,"gamma_total"),(:xray,tables.xray,"Lambda_band")))
             eps_cube = emissivity(rho,press,tab,p;column)
-            expected = dropdims(sum(eps_cube; dims=3); dims=3) .* (dl / (4π)) ./ (180*3600/π)^2
             @test maps.slices[channel]==eps_cube[:,:,4]
-            @test maps.projections[channel] ≈ expected rtol=2e-15
-            @test isapprox(sum(eps_cube)*prod(dx)*p.units.length_cgs^3,maps.luminosities[n];rtol=2e-15)
         end
         for bad in (:mixed,:duplicate,:stretched,:neg)
             file=joinpath(tmp,"bad_$bad.athdf"); f=emission_fixture(file;bad)
-            @test_throws ErrorException native_emission_maps(file,f.p,tables)
             if bad == :neg
                 # A bad off-plane cell cannot affect a slice or trigger an input read.
                 @test native_emission_slice(file,f.p,tables).slices == maps.slices
@@ -111,11 +102,10 @@ end
             @test read_attribute(f,"snapshot_index")==11 && read_attribute(f,"time_code")==5.25
             for key in (:halpha,:xray)
                 @test read(f,"slice/$key")==maps.slices[key]
-                @test read(f,"projection/$key")==maps.projections[key]
             end
         end
         readcache = EmissionMapDisplayTest.read_appendix_emission_maps
-        @test readcache(out).sb == maps.projections
+        @test readcache(out).slice == maps.slices
         @test_throws ErrorException readcache(out; config_hash="invalid")
         @test_throws ErrorException readcache(out; config_hash=repeat("0",64))
         transferred = cp(out,joinpath(tmp,"transferred.h5"))
@@ -131,7 +121,7 @@ end
             saved = stat(out)
             @test write_emission_map_cache(run,out; full...) == out
             @test stat(out).mtime == saved.mtime
-            for key in ("slice/halpha", "projection/xray")
+            for key in ("slice/halpha", "slice/xray")
                 damaged = cp(out,joinpath(tmp,"damaged.h5"); force=true)
                 h5open(damaged, "r+") do f
                     f[key][1,1] = nextfloat(f[key][1,1])
@@ -148,15 +138,14 @@ end
             @test write_emission_map_cache(run,slim; kwargs...) == slim
             @test stat(slim).mtime == saved.mtime
             @test readcache(slim; slice_only=true).slice == maps.slices
-            @test isnothing(readcache(slim; slice_only=true).sb)
-            @test_throws ErrorException readcache(slim)
+            @test !hasproperty(readcache(slim; slice_only=true), :sb)
+            @test readcache(slim).slice == maps.slices
             h5open(slim) do f
                 @test read_attribute(f,"schema_version") == 2
                 @test read_attribute(f,"product") == "slice" && !haskey(f,"projection")
                 @test read(f,"slice/halpha") == maps.slices.halpha
                 @test read(f,"slice/xray") == maps.slices.xray
             end
-            @test_throws ErrorException write_emission_map_cache(run,out; kwargs...)
             stale = cp(slim,joinpath(tmp,"slice_other.h5"))
             h5open(f -> attrs(f)["snapshot_file"]="other.out2.00011.athdf", stale,"r+")
             @test_throws ErrorException write_emission_map_cache(run,stale;kwargs...)
@@ -165,7 +154,7 @@ end
             end
             @test_throws ErrorException write_emission_map_cache(run,slim;kwargs...)
         end
-        for (key,value) in (("redshift",0.2),("array_axes_julia","x2,x1"),
+        for (key,value) in (("array_axes_julia","x2,x1"),
                             ("halpha_table_sha256","stale"),("xray_table_sha256","stale"),
                             ("spacing_kpc",[10.,10.,10.]),("nx",[6,4,8]))
             stale = cp(out,joinpath(tmp,"stale_$key.h5"))
@@ -174,6 +163,15 @@ end
             end
             @test_throws ErrorException readcache(stale)
         end
+        legacy = cp(out,joinpath(tmp,"legacy.h5"))
+        h5open(legacy,"r+") do f
+            attrs(f)["schema_version"] = 1
+            attrs(f)["redshift"] = 0.0
+            attrs(f)["projection_units"] = "erg s^-1 cm^-2 arcsec^-2"
+        end
+        @test readcache(legacy).slice == maps.slices
+        h5open(f -> attrs(f)["redshift"]=0.2, legacy,"r+")
+        @test_throws ErrorException readcache(legacy)
         irregular=cp(out,joinpath(tmp,"coordinates.h5"))
         h5open(irregular,"r+") do f
             f["y_kpc"][2] = maps.y_kpc[2]+0.1

@@ -4,7 +4,6 @@ include(joinpath(@__DIR__, "runs.jl"))
 isdefined(@__MODULE__, :TemperatureEnergetics) || include(joinpath(@__DIR__, "temperature_energetics_core.jl"))
 
 const TE_CACHE_SCHEMA = 1
-const TE_RUNS = ("128_eta5e-3", "256_eta5e-3_kappa0")
 const TE_REQUIRED = ("rho", "press", "ohmic_heating", "viscous_heating")
 const TE_SOURCE_FILES = ("production/temperature_energetics_reduce.jl", "production/temperature_energetics_core.jl",
     "production/temperature_energetics_parallel.jl",
@@ -12,44 +11,7 @@ const TE_SOURCE_FILES = ("production/temperature_energetics_reduce.jl", "product
 te_sha(path) = open(io -> bytes2hex(sha256(io)), path)
 te_code_hash() = bytes2hex(sha256(join((te_sha(joinpath(REPO_ROOT,p)) for p in TE_SOURCE_FILES), "\n")))
 
-"""Select by chronology in the late-time window (SAT_T_EDDY = 2).
-This is deliberately later than production_snapshots' profile interval starting at 1.
-An explicit list is still required to be inside the documented late interval.
-"""
-function temperature_energetics_snapshots(run; snapshots=nothing,allow_other_run=false)
-    run in TE_RUNS || allow_other_run || error("This preliminary assignment authorizes only $(TE_RUNS); future runs need explicit --allow-production-run")
-    params=run_params(run);dir=resolve_job_dir(run)
-    # Explicit snapshots never hydrate unrelated cloud files. For the two known
-    # fresh runs, reverse output order until the late-time boundary is bracketed.
-    # Future arbitrary restart campaigns use full metadata chronology instead.
-    ss = if snapshots!==nothing || run in TE_RUNS
-        files=filter(f->startswith(f,run*".out2.")&&endswith(f,".athdf"),readdir(dir))
-        sort!(files;rev=true);found=NamedTuple[];previous=Inf
-        for f in files
-            idx=parse(Int,match(r"\.(\d+)\.athdf$",f).captures[1])
-            snapshots===nothing || idx in snapshots || continue
-            t=h5open(joinpath(dir,f),"r") do h;Float64(read_attribute(h,"Time"));end
-            t<=previous || error("Nonmonotonic snapshot numbering; explicit selection required")
-            previous=t;eddy=t/eddy_turnover_time(params)
-            if snapshots===nothing && eddy<SAT_T_EDDY;break;end
-            push!(found,(file=f,index=idx,t_code=t,t_eddy=eddy))
-        end
-        sort!(found;by=s->s.t_code)
-    else
-        probe_snapshots(dir,params)
-    end
-    late=filter(s->s.t_eddy>=SAT_T_EDDY,ss)
-    isempty(late) && error("No snapshots in the established late-time window t/t_eddy >= $SAT_T_EDDY")
-    snapshots===nothing && return select_snapshots(late,first(late).t_eddy,last(late).t_eddy;n=4,method=:linear)
-    chosen=filter(s->s.index in snapshots,late)
-    Set(s.index for s in chosen)==Set(snapshots) || error("Requested snapshot missing or outside late-time window")
-    chosen
-end
-
 te_cache_path(run,index) = joinpath(CACHE_DIR,run,"temperature_energetics",lpad(index,5,'0')*".h5")
-selected_temperature_energetics_paths(run; snapshots=nothing) =
-    [te_cache_path(run,s.index) for s in temperature_energetics_snapshots(run;snapshots)]
-
 """Instantaneous pure radiation and actually applied thermostat at the saved state.
 The per-run table already incorporates its low-temperature ionization prescription.
 Activation follows the maintained pgen's strict time > start_cooling_time condition.
@@ -88,10 +50,13 @@ end
 function te_read_tree(g)
     Dict{String,Any}(String(k)=>(g[k] isa HDF5.Group ? te_read_tree(g[k]) : read(g,k)) for k in keys(g))
 end
-function load_temperature_energetics(path; validate_sources=false)
+function load_temperature_energetics(path; validate_sources=false, expected_code_hash=te_code_hash())
+    occursin(r"^[0-9a-f]{64}$", expected_code_hash) || error("Expected a lowercase SHA256 code digest")
+    validate_sources && expected_code_hash != te_code_hash() &&
+        error("Reduction reuse requires the current source hash")
     d=h5open(te_read_tree,path,"r")
     d["metadata"]["schema"]==TE_CACHE_SCHEMA || error("Stale temperature energetics schema")
-    d["metadata"]["code_sha256"]==te_code_hash() || error("Stale temperature energetics source hash: $path. Rerun reduction.")
+    d["metadata"]["code_sha256"]==expected_code_hash || error("Stale temperature energetics source hash: $path. Rerun reduction.")
     if validate_sources
         for (_,s) in d["metadata"]["sources"]
             isfile(s["path"]) || error("Missing cached input $(s["path"])")
@@ -101,9 +66,8 @@ function load_temperature_energetics(path; validate_sources=false)
     d
 end
 
-function te_preflight(source,params;allow_other_run=false)
+function te_preflight(source,params)
     grid=athdf_grid(source)
-    (maximum(grid.nx)<=256 || allow_other_run) || error("This assignment does not authorize higher-resolution data")
     grid.root_grid_size==(params.nx1,params.nx2,params.nx3) || error("Run deck/root grid mismatch")
     h5open(source,"r") do f
         String(read_attribute(f,"Coordinates"))=="cartesian" || error("Only Cartesian cell volumes implemented")
@@ -191,11 +155,11 @@ function te_write_tables(path,data)
 end
 
 function reduce_temperature_energetics_snapshot(run,snap;force=false,batch_blocks=8,
-                                               workers=Threads.nthreads(),allow_other_run=false)
+                                               workers=Threads.nthreads())
     batch_blocks>0 || error("Batch blocks must be positive")
     1<=workers<=Threads.nthreads() || error("Workers must be between 1 and Julia's thread count")
     dir=resolve_job_dir(run);source=joinpath(dir,snap.file);params=run_params(run)
-    grid=te_preflight(source,params;allow_other_run);path=te_cache_path(run,snap.index)
+    grid=te_preflight(source,params);path=te_cache_path(run,snap.index)
     if !force && isfile(path)
         load_temperature_energetics(path;validate_sources=true)
         return path
@@ -210,7 +174,7 @@ function reduce_temperature_energetics_snapshot(run,snap;force=false,batch_block
     loT=Inf;hiT=-Inf;cellcount=0
     performance=Dict{String,Any}("workers_requested"=>workers,"hdf5_read_seconds"=>0.0,
         "compute_seconds"=>0.0,"merge_seconds"=>0.0,
-        "parallelism"=>"Worker-local compensated additive sums; serial HDF5/hash/render; fixed-order merge")
+        "parallelism"=>"Worker-local compensated additive sums; serial HDF5 and hashing; fixed-order merge")
     h5open(source,"r") do f
         mb=Tuple(Int.(read_attribute(f,"MeshBlockSize")));nb=Int(read_attribute(f,"NumMeshBlocks"))
         vn=String.(read_attribute(f,"VariableNames"));lookup=Dict{String,Tuple{String,Int}}();off=0
@@ -264,7 +228,7 @@ function reduce_temperature_energetics_snapshot(run,snap;force=false,batch_block
     metadata=Dict{String,Any}("schema"=>TE_CACHE_SCHEMA,"run"=>run,"snapshot"=>snap.index,"time"=>snap.t_code,
         "time_eddy"=>snap.t_eddy,"time_cgs"=>snap.t_code*params.units.time_cgs,"T0_K"=>params.temp0_cgs,
         "grid"=>collect(grid.nx),"cell_count"=>cellcount,"min_temperature_K"=>loT,"max_temperature_K"=>hiT,
-        "late_start_eddy"=>SAT_T_EDDY,"selection"=>"Four evenly spaced chronological available snapshots at t/t_eddy >= 2; last is primary. Explicit overrides recorded by returned index list.",
+        "late_start_eddy"=>SAT_T_EDDY,"selection"=>"One saved snapshot; no temporal averaging.",
         "late_time_eligible"=>snap.t_eddy>=SAT_T_EDDY,"bin_definition"=>"Temperature-profile binning in production/reduce.jl:128 bins from log10(T/T0)=-3 to 2; half-open except inclusive final edge; shifted +0.5 primary dex width",
         "cooling_definition"=>"Pure instantaneous n_e n_H Lambda(T); own run's table; clamped log-log interpolant; no second ionization correction; saved cooling field unused",
         "heating_definition"=>"Nominal run amplitude times parameters.jl HEATING_APPLIED_FACTOR times heating_taper; separate from explicit dissipation",
@@ -284,33 +248,4 @@ function reduce_temperature_energetics_snapshot(run,snap;force=false,batch_block
     mv(tmp,path;force=true);te_write_tables(path,data)
     @info "Temperature energetics cache" run snapshot=snap.index time=snap.t_code cells=cellcount path
     path
-end
-
-function reduce_temperature_energetics(run;force=false,snapshots=nothing,allow_other_run=false)
-    paths=[reduce_temperature_energetics_snapshot(run,s;force,allow_other_run) for s in temperature_energetics_snapshots(run;snapshots,allow_other_run)]
-    manifest=Dict("run"=>run,"code_sha256"=>te_code_hash(),"schema"=>TE_CACHE_SCHEMA,
-        "paths"=>basename.(paths),"selection_rule"=>"Four chronological late-time snapshots by default; explicit selections replace this campaign manifest",
-        "indices"=>[load_temperature_energetics(p)["metadata"]["snapshot"] for p in paths])
-    output=joinpath(dirname(first(paths)),"selection.toml")
-    open(output*".tmp","w") do io;TOML.print(io,manifest);end
-    mv(output*".tmp",output;force=true)
-    paths
-end
-
-"""Load only the last completed campaign selection, without opening raw inputs."""
-function energetics_cache_paths(run;snapshot=nothing,allow_other_run=false)
-    run in TE_RUNS || allow_other_run || error("Unauthorized preliminary run")
-    manifest=joinpath(CACHE_DIR,run,"temperature_energetics","selection.toml")
-    isfile(manifest) || error("No completed temperature energetics selection for $run")
-    m=TOML.parsefile(manifest)
-    m["schema"]==TE_CACHE_SCHEMA && m["code_sha256"]==te_code_hash() && m["run"]==run || error("Stale selection manifest; rerun reduction")
-    paths=[joinpath(dirname(manifest),p) for p in m["paths"]]
-    out=String[]
-    for p in paths
-        d=load_temperature_energetics(p)
-        d["metadata"]["run"]==run || error("Mixed-run cache selection")
-        if snapshot===nothing || d["metadata"]["snapshot"]==snapshot;push!(out,p);end
-    end
-    isempty(out) && error("Requested snapshot is not in the latest completed campaign")
-    sort!(out;by=p->load_temperature_energetics(p)["metadata"]["time"])
 end

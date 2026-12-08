@@ -95,7 +95,7 @@ function preflight(cfg)
 
     maps_only = snapshot_maps_only(cfg)
     if !maps_only
-        println("MAIN RUN (profiles, heating/cooling, phase diagrams, cooling equilibria)")
+        println("MAIN RUN (profiles, heating/cooling, cooling equilibria)")
         check_snapshot_run(cfg.run)
     end
     if includes_snapshot_maps(cfg) && (maps_only || snapshot_maps_run(cfg) != cfg.run)

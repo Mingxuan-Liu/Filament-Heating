@@ -6,15 +6,13 @@ if abspath(PROGRAM_FILE) == @__FILE__
     flush(stdout)
 end
 
-include(joinpath(@__DIR__, "reduce.jl"))      # → runs.jl → apj_style.jl → evolution.jl
+include(joinpath(@__DIR__, "reduce.jl"))
 include(joinpath(@__DIR__, "cache_io.jl"))
 
 include(joinpath(@__DIR__, "snapshot_maps.jl"))
 include(joinpath(@__DIR__, "profiles.jl"))
 include(joinpath(@__DIR__, "dissipation_convergence.jl"))
 include(joinpath(@__DIR__, "cooling_equilibria.jl"))
-include(joinpath(@__DIR__, "magnetic_spectra.jl"))
-include(joinpath(@__DIR__, "phase_diagrams.jl"))
 include(joinpath(@__DIR__, "survey_history.jl"))
 
 # Load the preflight and numerical report helpers into the shared process.
@@ -32,15 +30,11 @@ const FIGURE_TABLE = [
     ("dissipation_convergence", cfg -> make_dissipation_convergence()),
     ("numerical_dissipation",  cfg -> make_numerical_dissipation()),
     ("cooling_equilibria",     cfg -> make_cooling_equilibria(cfg.run)),
-    ("magnetic_spectra",       cfg -> make_magnetic_spectra(cfg)),
-    ("phase_diagrams",         cfg -> make_phase_diagrams(cfg.run)),
-    ("heating_correlation",    cfg -> make_heating_correlation(cfg.run)),
     ("survey_history",         cfg -> make_survey_history(; production = cfg.production)),
 ]
 
 # Appendix spectra and emissivity maps have separate native-cache entry points.
-const PAPER_FIGURES = [uppercase(n) for (n, _) in FIGURE_TABLE if
-                       !(n in ("magnetic_spectra", "phase_diagrams", "heating_correlation"))]
+const PAPER_FIGURES = [uppercase(n) for (n, _) in FIGURE_TABLE]
 
 """Validate requested product names before reduction begins."""
 function validate_figs(cfg)
@@ -74,7 +68,7 @@ function plot_all(cfg)
         println("  ", basename(p), "   ", round(filesize(p) / 1e6; digits = 2), " MB")
     end
     isempty(failed) || println("NOT written: ", join(failed, ", "))
-    println("Previews (200 dpi, LOOK AT THEM): $PREVIEW_DIR")
+    println("Previews (200 dpi): $PREVIEW_DIR")
     println("─"^78)
     return written
 end
@@ -82,8 +76,7 @@ end
 """
     _report(what, f)
 
-Run a REPORT — something that prints numbers and builds nothing. Never fatal: a figure set
-must not fail because a report could not be printed.
+Print a numerical report without failing an otherwise valid figure build.
 """
 function _report(what::AbstractString, f)
     println("\n" * "─"^78); println("▸ $what"); flush(stdout)

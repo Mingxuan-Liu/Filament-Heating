@@ -1,7 +1,7 @@
-# julia --startup-file=no --project=. test/test_temperature_energetics_latest.jl
+# julia --startup-file=no --project=. test/test_paper_measurements.jl
 # Metadata-only fixtures: no raw simulation fields, reduction, or rendering.
 using Test, HDF5
-include(joinpath(@__DIR__, "..", "production", "temperature_energetics_latest.jl"))
+include(joinpath(@__DIR__, "..", "production", "paper_measurements.jl"))
 
 function latest_test_header(dir, file; saved_time=5.0, root=nothing, levels=nothing)
     path=joinpath(dir,file)
@@ -25,7 +25,7 @@ resolve_job_dir(run::LatestTestRun)=run.dir
 eddy_turnover_time(::LatestTestParameters)=1.0
 te_latest_snapshot(dir,run::LatestTestRun,eddy)=te_latest_snapshot(dir,run.name,eddy)
 
-@testset "Latest-only temperature energetics safeguards" begin
+@testset "Paper measurement selection and cache safeguards" begin
     @testset "Cache validation requires current code and unchanged recorded inputs" begin
         mktempdir() do dir
             input=joinpath(dir,"input.txt")
@@ -115,12 +115,12 @@ te_latest_snapshot(dir,run::LatestTestRun,eddy)=te_latest_snapshot(dir,run.name,
                 run=LatestTestRun(dir,"fixture")
                 # The fixture has no MeshBlockSize or fields. An explicit grid
                 # failure proves rejection occurred before attempting either.
-                @test_throws r"Expected .*found" temperature_energetics_latest(;run,expected_grid=expected,preflight_only=true)
+                @test_throws r"Expected .*found" paper_measurements_latest(;run,expected_grid=expected,preflight_only=true)
             end
         end
         mktempdir() do dir
             latest_test_header(dir,"fixture.out2.00001.athdf";root=(1024,1024,1024),levels=[0,1])
-            @test_throws r"mixed"i temperature_energetics_latest(;run=LatestTestRun(dir,"fixture"),preflight_only=true)
+            @test_throws r"mixed"i paper_measurements_latest(;run=LatestTestRun(dir,"fixture"),preflight_only=true)
         end
     end
     @testset "Memory scales with resident batch, not whole volume" begin
@@ -143,13 +143,13 @@ te_latest_snapshot(dir,run::LatestTestRun,eddy)=te_latest_snapshot(dir,run.name,
     @testset "CLI cannot select or average multiple states" begin
         for option in ("--snapshot","--snapshots","--stage","--average","--temporal-average",
                        "--production","--allow-production-run")
-            @test_throws r"only the latest single snapshot" temperature_energetics_latest_main([option,"5,7,8,10"])
+            @test_throws r"only the latest single snapshot" paper_measurements_main([option,"5,7,8,10"])
         end
         for option in ("--run","--expected-grid","--batch-blocks")
-            @test_throws r"Missing value" temperature_energetics_latest_main([option])
+            @test_throws r"Missing value" paper_measurements_main([option])
         end
         for args in (["--expected-grid","0"],["--batch-blocks","0"])
-            @test_throws r"must be positive" temperature_energetics_latest_main(args)
+            @test_throws r"must be positive" paper_measurements_main(args)
         end
     end
     @testset "Changed-input caches are preserved outside reusable paths" begin
@@ -173,4 +173,42 @@ te_latest_snapshot(dir,run::LatestTestRun,eddy)=te_latest_snapshot(dir,run.name,
             @test read(joinpath(quarantine,basename(cache)),String)=="fixture 1"
         end
     end
+end
+
+@testset "Paper reports retain exact fractions and channel definitions" begin
+    r=TemperatureEnergetics.reduce_cells([1e4,1e6],[4.0,1.0],[1.0,9.0],
+        [2.0,1.0],[6.0,1.0],[9.0,10.0],[0.0,1.0])
+    metadata=Dict{String,Any}("schema"=>TE_CACHE_SCHEMA,"run"=>"fixture","snapshot"=>50,
+        "time"=>5.0,"time_eddy"=>2.37,"grid"=>[2,1,1],"code_sha256"=>te_code_hash(),
+        "dedt_code"=>2.0,"unit_pressure_cgs"=>1.0,"unit_length_cgs"=>1.0,"unit_time_cgs"=>1.0)
+    cache=Dict("metadata"=>metadata,"primary"=>r)
+    values=paper_measurement_values(cache)
+    @test values["volume_fraction"] == 0.1
+    @test values["mass_fraction"] == 4/13
+    @test values["total_heating_fraction"] == 8/26
+    @test values["ohmic_heating_fraction"] == 2/11
+    @test values["viscous_heating_fraction"] == 6/15
+    @test values["viscous_share_of_window_heating"] == 0.75
+    @test values["window_viscous_to_ohmic"] == 3
+    @test values["injection_to_domain_cooling"] == 2/99
+    @test values["heating_per_mass_enhancement"] == 1
+    mktempdir() do dir
+        path=joinpath(dir,"cache.h5")
+        h5open(path,"w") do f; te_write_tree(f,cache); end
+        report=paper_measurements_main(["--cache",path,"--out",joinpath(dir,"report")])
+        @test TOML.parsefile(report)["measurements"] == values
+        @test TOML.parsefile(report)["temporal_averaging"] == false
+        @test sort(readdir(dirname(report))) == ["measurements.md","measurements.toml"]
+        metadata["code_sha256"]=repeat("1",64)
+        h5open(path,"w") do f; te_write_tree(f,cache); end
+        @test_throws r"Stale temperature energetics source hash" paper_measurements_main(["--cache",path])
+        @test_throws r"Stale temperature energetics source hash" load_temperature_energetics(path;expected_code_hash=repeat("2",64))
+        @test_throws r"SHA256" load_temperature_energetics(path;expected_code_hash="bad")
+        @test_throws r"Reduction reuse requires" load_temperature_energetics(path;expected_code_hash=repeat("1",64),validate_sources=true)
+        report=paper_measurements_main(["--cache",path,"--code-hash",repeat("1",64),"--out",joinpath(dir,"transferred")])
+        @test TOML.parsefile(report)["measurements"] == values
+        @test TOML.parsefile(report)["reduction_code_sha256"] == repeat("1",64)
+    end
+    invalid=deepcopy(cache); invalid["primary"]["window"]["Q_nu"] *= 2
+    @test_throws r"channels" paper_measurement_values(invalid)
 end

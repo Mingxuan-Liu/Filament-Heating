@@ -1,9 +1,9 @@
 # Render the appendix emissivity slice from linear native-cell data.
 # julia --project=. production/appendix_emission_maps.jl MAP_DATA.h5 OUTPUT_DIR [--slice-only] [--config-hash SHA256]
 include(joinpath(@__DIR__, "apj_style.jl"))
-using HDF5, Statistics, TOML, SHA
+using HDF5, TOML, SHA
 
-function read_appendix_emission_maps(path; slice_only=false, config_hash=nothing)
+function read_appendix_emission_maps(path; slice_only=true, config_hash=nothing)
     cfgpath = joinpath(REPO_ROOT, "emission_config.toml")
     cfg = TOML.parsefile(cfgpath)
     expected_hash = isnothing(config_hash) ? bytes2hex(open(sha256, cfgpath)) : String(config_hash)
@@ -49,8 +49,7 @@ function read_appendix_emission_maps(path; slice_only=false, config_hash=nothing
             return fields
         end
         slice = readpair("slice")
-        sb = full ? readpair("projection") : nothing
-        return (; x, y, slice, sb, attr)
+        return (; x, y, slice, attr)
     end
 end
 
@@ -115,48 +114,6 @@ function slice_figure(d)
     return fig, limits
 end
 
-function projection_limits(d)
-    # Pool the two bands to put both colorbars on the same physical scale.
-    pooled = vcat(vec(d.sb.halpha), vec(d.sb.xray))
-    lo, hi = quantile(pooled, collect(EMISSION_MAP_STYLE.sb_quantiles))
-    0 < lo < hi || error("The projected maps require positive logarithmic display limits")
-    return (lo, hi)
-end
-
-function projection_figure(d; maps=d.sb, heading=nothing, sb_range=projection_limits(d))
-    lo, hi = sb_range
-    exponent = floor(Int, log10(hi))
-    unit = 10.0^exponent
-    fig = apj_figure(:double; height=TEXT_W/2+65, padding=6)
-    g = fig[1,1] = GridLayout()
-    limits = (lo/unit, hi/unit)
-    # Keep end labels clear of interior ticks across different snapshots.
-    lv = log10.(limits)
-    candidates = Makie.get_tickvalues(WilkinsonTicks(6), limits...)
-    interior = filter(v -> v > 0 && 0.12 < (log10(v)-lv[1])/(lv[2]-lv[1]) < 0.88, candidates)
-    ticks = [limits[1]; interior; limits[2]]
-    labelrow = isnothing(heading) ? 1 : 2
-    isnothing(heading) || Label(g[1,1:2], heading; fontsize=FS_LABEL)
-    bands = (("Hα", maps.halpha, EMISSION_MAP_STYLE.sb_halpha, raw"\mathrm{H}\alpha"),
-             ("Soft X-ray (0.5–2 keV)", maps.xray, EMISSION_MAP_STYLE.sb_xray, raw"\mathrm{X}"))
-    axes = Axis[]
-    for (col, (title, field, cmap, symbol)) in enumerate(bands)
-        Label(g[labelrow,col], title; fontsize=FS_LABEL)
-        ax = emission_axis!(g[labelrow+1,col], d, (TEXT_W-42)/2; show_y=col==1)
-        push!(axes,ax)
-        map_image!(ax, d, clamp.(field,lo,hi) ./ unit; colormap=cmap,
-                   colorscale=log10, colorrange=limits)
-        label = L"\mathrm{SB}_{%$symbol}\;[10^{%$exponent}\;\mathrm{erg\,s^{-1}\,cm^{-2}\,arcsec^{-2}}]"
-        Colorbar(g[labelrow+2,col]; vertical=false, flipaxis=false, width=Relative(0.9),
-                 limits, scale=log10, colormap=cmap,
-                 lowclip=:black, highclip=last(Makie.to_colormap(cmap)),
-                 ticks=(ticks, [@sprintf("%.3g", t) for t in ticks]), minorticksvisible=false, label)
-    end
-    rowgap!(g, ROW_GAP); colgap!(g, 3COL_GAP)
-    fit_width!(fig, axes, TEXT_W)
-    return fig, (lo, hi)
-end
-
 # Store provenance in PDF document information, so detached figures retain
 # their source and display settings without putting a checksum on the page.
 function write_map_pdf(fig, path, title, subject)
@@ -174,7 +131,7 @@ function write_map_pdf(fig, path, title, subject)
     end
 end
 
-function render_appendix_emission_maps(cache, out; slice_only=false, config_hash=nothing)
+function render_appendix_emission_maps(cache, out; slice_only=true, config_hash=nothing)
     d = read_appendix_emission_maps(cache; slice_only, config_hash)
     mkpath(out)
     meta = Dict{String,Any}("cache_sha256"=>bytes2hex(open(sha256,cache)),
@@ -191,19 +148,6 @@ function render_appendix_emission_maps(cache, out; slice_only=false, config_hash
         function display_bounds(field, r)
             return Dict{String,Any}("limits"=>collect(r), "fraction_below"=>count(<(r[1]),field)/length(field),
                                     "fraction_above"=>count(>(r[2]),field)/length(field))
-        end
-        if !isnothing(d.sb)
-            sb_range = projection_limits(d)
-            if !slice_only
-                sb, _ = projection_figure(d; sb_range)
-                write_map_pdf(sb, joinpath(out,"emission_surface_brightness.pdf"), "Intrinsic surface brightness",
-                    "$common; full x3 column; cosmological redshift 0; common log display range $sb_range erg s^-1 cm^-2 arcsec^-2")
-            end
-            meta["sb_halpha"] = display_bounds(d.sb.halpha, sb_range)
-            meta["sb_xray"] = display_bounds(d.sb.xray, sb_range)
-            meta["sb_pooled_quantiles"] = collect(EMISSION_MAP_STYLE.sb_quantiles)
-            meta["sb_display"] = "log10"
-            meta["sb_palettes"] = ["Halpha: purple", "0.5-2 keV: blue"]
         end
         meta["slice_halpha"] = display_bounds(d.slice.halpha, limits)
         meta["slice_xray"] = display_bounds(d.slice.xray, limits)
@@ -232,6 +176,6 @@ if abspath(PROGRAM_FILE) == @__FILE__
             i += 1
         end
         render_appendix_emission_maps(ARGS[1], ARGS[2];
-            slice_only=get(options, "--slice-only", false), config_hash=get(options, "--config-hash", nothing))
+            slice_only=get(options, "--slice-only", true), config_hash=get(options, "--config-hash", nothing))
     end
 end

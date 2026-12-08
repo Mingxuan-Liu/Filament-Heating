@@ -4,7 +4,7 @@ include(joinpath(@__DIR__, "..", "production", "reduce.jl"))
 if !@isdefined(compensated_shell_densities)
     include(joinpath(@__DIR__, "..", "production", "spectrum_density.jl"))
 end
-if !@isdefined(render_five_resolution_spectra)
+if !@isdefined(cached_resolution_series)
     include(joinpath(@__DIR__, "..", "production", "resolution_magnetic_spectra.jl"))
 end
 @testset "Resolution comparisons preserve every native shell grid" begin
@@ -40,23 +40,11 @@ end
             @test [first(series.kn), last(series.kn)] ≈ [first(kn), last(kn)]
             @test first(HIGH_RES_SPECTRA_KN) < first(kn) < last(kn) < last(HIGH_RES_SPECTRA_KN)
         end
-        a, b, c = [joinpath(dir, run * ".h5") for run in (HIGHRES_RUNS..., SPECTRUM_512_RUN)]
-        @test_throws ErrorException make_highres_magnetic_comparison(b, a; fig_dir=dir, preview_dir=dir)
-        @test_throws ErrorException make_highres_magnetic_comparison(a, a; fig_dir=dir, preview_dir=dir)
-        @test_throws ErrorException make_highres_magnetic_comparison(a, joinpath(dir,"absent"); fig_dir=dir, preview_dir=dir)
-        pdf = make_highres_magnetic_comparison(a, b; fig_dir=dir, preview_dir=dir)
-        @test pdf == joinpath(dir, "magnetic_spectra_1024_2048.pdf")
-        @test open(stream -> read(stream, 5), pdf) == codeunits("%PDF-")
-        @test isfile(joinpath(dir, "magnetic_spectra_1024_2048.png"))
-        @test_throws ErrorException make_resolution_magnetic_comparison(a, b; native512=a, fig_dir=dir, preview_dir=dir)
-        pdf3 = make_resolution_magnetic_comparison(a, b; native512=c, fig_dir=dir, preview_dir=dir)
-        @test pdf3 == joinpath(dir, "magnetic_spectra_512_1024_2048.pdf")
-        @test open(stream -> read(stream, 5), pdf3) == codeunits("%PDF-")
-        @test isfile(joinpath(dir, "magnetic_spectra_512_1024_2048.png"))
-        pdf5 = render_five_resolution_spectra(dir; fig_dir=dir, preview_dir=dir)
-        @test pdf5 == joinpath(dir, "magnetic_spectra_128_256_512_1024_2048.pdf")
-        @test open(stream -> read(stream, 5), pdf5) == codeunits("%PDF-")
-        @test isfile(joinpath(dir, "magnetic_spectra_128_256_512_1024_2048.png"))
+        target = single_spectrum_target("1024_eta8e-4")
+        @test_throws ErrorException highres_spectrum_series("1024_eta8e-4", target.index;
+            native_cache=joinpath(dir, "2048_eta3e-4.h5"))
+        @test_throws ErrorException highres_spectrum_series("1024_eta8e-4", target.index;
+            native_cache=joinpath(dir, "absent.h5"))
         low_run = first(RESOLUTION_SPECTRUM_RUNS)
         @test_throws ErrorException cached_resolution_series(dir, low_run, "stale estimator")
         h5open(joinpath(dir, low_run * ".h5"), "r+") do f

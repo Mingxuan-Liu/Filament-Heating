@@ -125,7 +125,7 @@ end
     s = last_snapshot_cache(run_name)
     @test s.attr["k_mid"] == 4
     @test size(s.slices.ohm) == (8,8)
-    @test s.profiles === s.spectra === s.phase === nothing
+    @test s.profiles === s.spectra === nothing
     @test readdir(CACHE_DIR) == [run_name]
     @test !isfile(snap_cache_path(run_name, 99))
 

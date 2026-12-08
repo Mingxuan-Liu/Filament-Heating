@@ -5,7 +5,6 @@ const _CACHE_IO_LOADED = true
 
 include(joinpath(@__DIR__, "runs.jl"))
 using HDF5
-include(joinpath(@__DIR__, "heating_statistics.jl"))
 
 """Require an existing cache file and report the reduction command if it is missing."""
 function _need(path::AbstractString, what::AbstractString)
@@ -68,12 +67,10 @@ function snap_cache(run_name::AbstractString, index::Integer)
 
         spectra = haskey(fid, "spectra") ?
             NamedTuple(Symbol(k) => read(fid, "spectra/$k") for k in keys(fid["spectra"])) : nothing
-        phase = haskey(fid, "phase") ?
-            NamedTuple(Symbol(k) => read(fid, "phase/$k") for k in keys(fid["phase"])) : nothing
 
         return (run = String(run_name), index = Int(index), path = path, attr = attr,
                 t_eddy = Float64(attr["t_eddy"]), t_code = Float64(attr["t_code"]),
-                slices = slices, profiles = profiles, spectra = spectra, phase = phase)
+                slices = slices, profiles = profiles, spectra = spectra)
     end
 end
 
@@ -87,11 +84,8 @@ end
 function last_snapshot_cache(run_name::AbstractString)
     rc = run_cache(run_name)
     isempty(rc.snaps.index) && error("""
-          The cache for "$run_name" holds NO snapshot: its run.h5 was written by a
-          history-only reduction (`reduce_history`), which records the `.hst` and the
-          athinput scalars and nothing else. The 512³ survey is in both HISTORY_RUNS and
-          SPECTRA_RUNS, so this is the state of a machine that has reduced the histories
-          but not the snapshots.
+          No snapshot is recorded for "$run_name". Its run.h5 contains only
+          run metadata and history; plotting also requires a snapshot reduction.
           Reduce one: julia --project=. -t auto production/reduce.jl --run $run_name
           """)
     return snap_cache(run_name, last(rc.snaps.index))
@@ -143,20 +137,6 @@ function data_span(vals...)
     end
     isfinite(lo) || return (1.0, 10.0)
     return (10.0^floor(log10(lo)), 10.0^ceil(log10(hi)))
-end
-
-"""Read the independent joint-heating cache without opening any simulation fields."""
-function heating_correlation_cache(run_name::AbstractString)
-    path = joinpath(run_cache_dir(run_name), "heating_correlation.h5")
-    isfile(path) || error("Missing joint-heating cache: $path. Run production/reduce.jl --run $run_name --figs heating_correlation (one snapshot, streamed).")
-    h5open(path, "r") do f
-        a = Dict{String,Any}(k => read_attribute(f,k) for k in keys(attrs(f)))
-        get(a, "heating_schema_version", -1) == HEATING_CACHE_VERSION || error("Stale heating cache: $path. Re-run production/reduce.jl --run $run_name --figs heating_correlation to add unbinned cold-core statistics.")
-        get(a, "run", "") == run_name || error("Heating cache run mismatch: $path")
-        moments = HeatingBinMoments((read(f,"cold_moments/"*String(k)) for k in fieldnames(HeatingBinMoments))...)
-        return (; path, attr=a, edges=read(f,"edges"), H_all=read(f,"H_all"),
-                H_cold=read(f,"H_cold"), cold_moments=moments)
-    end
 end
 
 end # _CACHE_IO_LOADED

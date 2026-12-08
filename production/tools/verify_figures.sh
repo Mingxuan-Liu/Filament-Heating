@@ -36,7 +36,7 @@ FIGURES="$ALL_FIGURES"
 if [[ -n ${APJ_VERIFY_FIGURES:-} ]]; then
   FIGURES=""
   for want in $APJ_VERIFY_FIGURES; do
-    for entry in $ALL_FIGURES magnetic_spectra:single phase_diagrams:single heating_correlation:single; do
+    for entry in $ALL_FIGURES; do
       [[ ${entry%%:*} == "$want" ]] && FIGURES="$FIGURES $entry"
     done
   done
@@ -62,7 +62,7 @@ for entry in $FIGURES; do
   pages=$(awk '/^Pages:/{print $2}' <<<"$info")
   read -r w h < <(awk '/^Page size:/{print $3, $5}' <<<"$info")
   target=$([ "$slot" = double ] && echo "$TEXT_W" || echo "$COL_W")
-  [[ $pages == 1 ]] || { note FAIL "$pages pages (must be 1 — no PDFmerger)"; fail=1; }
+  [[ $pages == 1 ]] || { note FAIL "$pages pages (expected 1)"; fail=1; }
   awk -v w="$w" -v t="$target" -v tol="$TOL" 'BEGIN{exit !(w-t<tol && t-w<tol)}' \
     && note ok "width $w pt = $target pt" \
     || { note FAIL "width $w pt != $target pt (±$TOL)"; fail=1; }
@@ -85,7 +85,7 @@ for entry in $FIGURES; do
   png="$PREVIEW_DIR/$name.png"
   if [[ -f $png ]]; then
     python3 -c "from PIL import Image; Image.open('$png').convert('L').save('$GREY_DIR/$name.png')" \
-      && note ok "greyscale → $GREY_DIR/$name.png (LOOK AT IT)"
+      && note ok "greyscale → $GREY_DIR/$name.png"
   else
     note WARN "no preview PNG — rerun the figure to regenerate it"
   fi
@@ -98,6 +98,6 @@ leak=$(grep -nE 'fontsize|linewidth|markersize|size = \(' production/*.jl \
 [[ -z $leak ]] && note ok "none" || { printf '%s\n' "$leak"; note FAIL "hard-coded style above"; fail=1; }
 
 echo
-[[ $fail == 0 ]] && echo "ALL MECHANICAL CHECKS PASSED — now LOOK at $PREVIEW_DIR and $GREY_DIR." \
-                 || echo "FAILURES above."
+[[ $fail == 0 ]] && echo "All mechanical checks passed. Previews: $PREVIEW_DIR and $GREY_DIR." \
+                 || echo "Mechanical checks failed; see above."
 exit $fail

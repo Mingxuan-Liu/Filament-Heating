@@ -1,7 +1,7 @@
-# One saved state, one figure. This entry point never calls the multi-state driver
-# or the diagnostic-figure renderer. Output directories use the usual APJ_* knobs.
+# Report the instantaneous cold-gas fractions and heating budget from one saved state.
 const TE_LATEST_STARTED = time()
-include(joinpath(@__DIR__, "temperature_energetics.jl"))
+include(joinpath(@__DIR__, "temperature_energetics_reduce.jl"))
+include(joinpath(@__DIR__, "tools", "temperature_energetics_report.jl"))
 
 """Choose the unique latest out2 state by saved HDF5 Time, never filename order.
 Unreadable/nonfinite headers and equal latest times fail rather than silently
@@ -27,7 +27,7 @@ function te_latest_snapshot(dir, run, eddy_time)
 end
 
 """Conservative streamed-memory estimate, not a measured peak or full-volume allocation.
-Reserve 8 GiB for Julia/plotting plus 256 bytes per resident batch cell (including
+Reserve 8 GiB for Julia plus 256 bytes per resident batch cell (including
 temporary arrays and GC headroom), coordinates and block-validation metadata.
 Use at most half physical RAM; never use transient Sys.free_memory().
 """
@@ -56,8 +56,8 @@ function te_latest_record(path, record)
     mv(path*".tmp",path;force=true)
 end
 
-function temperature_energetics_latest(;run="1024_eta8e-4",expected_grid=1024,
-                                      batch_blocks=8,force=false,preflight_only=false)
+function paper_measurements_latest(;run="1024_eta8e-4",expected_grid=1024,
+                                      batch_blocks=8,force=false,preflight_only=false,output_dir=nothing)
     expected_grid>0 && batch_blocks>0 || error("Expected grid and batch blocks must be positive")
     configure_runtime()
     params=run_params(run);dir=resolve_job_dir(run)
@@ -68,7 +68,7 @@ function temperature_energetics_latest(;run="1024_eta8e-4",expected_grid=1024,
     memory=h5open(source,"r") do f
         te_latest_memory(Tuple(Int.(read_attribute(f,"MeshBlockSize"))),Int(read_attribute(f,"NumMeshBlocks")),batch_blocks)
     end
-    te_preflight(source,params;allow_other_run=true)
+    te_preflight(source,params)
     # Freeze one selected identity before reading fields. A growing snapshot or
     # history is rejected instead of mixing input versions within a reduction.
     input_paths=[source,athinput_path(run),find_cool_table(dir)]
@@ -77,19 +77,19 @@ function temperature_energetics_latest(;run="1024_eta8e-4",expected_grid=1024,
     record=Dict{String,Any}("run"=>run,"snapshot"=>snap.index,"snapshot_file"=>snap.file,
         "time_code"=>snap.t_code,"time_eddy"=>snap.t_eddy,"grid"=>collect(grid.nx),
         "selection"=>"Unique latest out2 HDF5 Time; one instantaneous snapshot only",
-        "temporal_averaging"=>false,"other_figures"=>false,"batch_blocks"=>batch_blocks,
+        "temporal_averaging"=>false,"product"=>"measurements","batch_blocks"=>batch_blocks,
         "memory_estimate_bytes"=>memory.estimated_bytes,"memory_budget_bytes"=>memory.budget_bytes,
         "resident_batch_cells"=>memory.resident_batch_cells,"snapshot_bytes"=>filesize(source),
         "threads"=>Threads.nthreads(),"created_utc"=>string(now(UTC)),"status"=>"preflight passed",
         "account"=>get(ENV,"SLURM_JOB_ACCOUNT","local"),"partition"=>get(ENV,"SLURM_JOB_PARTITION","local"),
         "job_id"=>get(ENV,"SLURM_JOB_ID","local"),
         "startup_preflight_seconds"=>time()-TE_LATEST_STARTED)
-    manifest=joinpath(CACHE_DIR,run,"temperature_energetics","latest_figure.toml")
+    manifest=joinpath(CACHE_DIR,run,"temperature_energetics","latest_measurements.toml")
     te_latest_record(manifest,record)
     @info "Latest-only energetics preflight" run snapshot=snap.file time=snap.t_code grid=grid.nx memory_GiB=memory.estimated_bytes/2^30
     preflight_only && return manifest
     t=time()
-    path=reduce_temperature_energetics_snapshot(run,snap;force,batch_blocks,allow_other_run=true)
+    path=reduce_temperature_energetics_snapshot(run,snap;force,batch_blocks)
     record["reduction_seconds"]=time()-t
     if !all(isfile(p) && te_input_stamp(p)==s for (p,s) in stamps)
         # A newly written cache could otherwise pass its after-the-read source
@@ -98,7 +98,7 @@ function temperature_energetics_latest(;run="1024_eta8e-4",expected_grid=1024,
         record["status"]="rejected: input changed during reduction"
         record["rejected_cache_directory"]=te_latest_quarantine(path)
         te_latest_record(manifest,record)
-        error("Input changed during reduction; cache quarantined and no figure accepted")
+        error("Input changed during reduction; cache quarantined and no report accepted")
     end
     cache=load_temperature_energetics(path)
     m=cache["metadata"]
@@ -116,42 +116,48 @@ function temperature_energetics_latest(;run="1024_eta8e-4",expected_grid=1024,
     record["performance"]=m["performance"]
     record["source_hashes"]=Dict(k=>v["sha256"] for (k,v) in m["sources"])
     record["code_sha256"]=te_code_hash()
-    record["presentation_sources"]=Dict(p=>te_sha(joinpath(REPO_ROOT,p)) for p in
-        ("production/temperature_energetics_latest.jl","production/temperature_energetics.jl",
-         "production/apj_style.jl","Project.toml","Manifest.toml"))
-    t=time()
-    name=TEMPERATURE_ENERGETICS_FIGURE
-    pdf=plot_temperature_energetics(cache;name)
-    png=joinpath(PREVIEW_DIR,name*".png")
-    isfile(pdf) && isfile(png) || error("Figure output missing")
-    record["render_seconds"]=time()-t
-    record["pdf_path"]=abspath(pdf);record["pdf_sha256"]=te_sha(pdf)
-    record["preview_path"]=abspath(png);record["preview_sha256"]=te_sha(png)
+    record["report_sources"]=Dict(p=>te_sha(joinpath(REPO_ROOT,p)) for p in
+        ("production/paper_measurements.jl", "production/tools/temperature_energetics_report.jl",
+         "Project.toml", "Manifest.toml"))
+    report=write_paper_measurements(cache; output_dir)
+    record["report_path"]=abspath(report)
+    record["report_sha256"]=te_sha(report)
     record["process_peak_rss_bytes"]=Sys.maxrss()
     record["total_entrypoint_seconds"]=time()-TE_LATEST_STARTED
     record["status"]="complete"
     te_latest_record(manifest,record)
-    @info "Single-snapshot figure complete" pdf manifest
-    pdf
+    @info "Single-snapshot measurements complete" report manifest
+    report
 end
 
-function temperature_energetics_latest_main(args=ARGS)
+function paper_measurements_main(args=ARGS)
     run="1024_eta8e-4";expected_grid=1024;batch_blocks=8;force=false;preflight_only=false
+    cache=nothing; code_hash=nothing; output_dir=nothing
     i=1
     while i<=length(args)
         a=args[i]
-        if a in ("--run","--expected-grid","--batch-blocks")
+        if a in ("--run","--expected-grid","--batch-blocks","--cache","--code-hash","--out")
             i+=1;i<=length(args) || error("Missing value for $a")
             if a=="--run";run=args[i]
             elseif a=="--expected-grid";expected_grid=parse(Int,args[i])
-            else;batch_blocks=parse(Int,args[i]);end
+            elseif a=="--batch-blocks";batch_blocks=parse(Int,args[i])
+            elseif a=="--cache";cache=args[i]
+            elseif a=="--code-hash";code_hash=args[i]
+            else;output_dir=args[i];end
         elseif a=="--force";force=true
         elseif a=="--preflight-only";preflight_only=true
-        else;error("Unknown option $a; this entry point accepts only the latest single snapshot")
+        else;error("Unknown option $a; use a cache or only the latest single snapshot")
         end
         i+=1
     end
-    temperature_energetics_latest(;run,expected_grid,batch_blocks,force,preflight_only)
+    if !isnothing(cache)
+        (force || preflight_only) && error("--force and --preflight-only require raw input")
+        d=isnothing(code_hash) ? load_temperature_energetics(cache) :
+            load_temperature_energetics(cache; expected_code_hash=code_hash)
+        return write_paper_measurements(d; output_dir)
+    end
+    isnothing(code_hash) || error("--code-hash is only available with --cache")
+    paper_measurements_latest(;run,expected_grid,batch_blocks,force,preflight_only,output_dir)
 end
 
-abspath(PROGRAM_FILE)==(@__FILE__) && temperature_energetics_latest_main()
+abspath(PROGRAM_FILE)==(@__FILE__) && println(paper_measurements_main())

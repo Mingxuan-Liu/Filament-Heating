@@ -1,7 +1,7 @@
 # Run selections, measured convergence tables, cache paths, and command-line options.
 # Read physical parameters from each run’s own input deck.
 
-include(joinpath(@__DIR__, "apj_style.jl"))   # → evolution.jl → field_deriver/parameters/file_reader/machine
+include(joinpath(@__DIR__, "apj_style.jl"))
 
 # Guard constants and memoized metadata against repeated includes.
 if !@isdefined(_RUNS_LOADED)
@@ -114,7 +114,7 @@ const CONVERGENCE_RUNS = [
     # history-only input parsing returns the root dimensions.
     (N = 2048,
      source = "compare_spectrum.jl --history-only --mode=eta; 2026-09-27; " *
-              "restart: last 2/3; effective 2048³ from owner-confirmed refinement",
+              "restart: last 2/3; effective 2048³ from recorded uniform refinement",
      run_names = ["2048_eta3e-4"],
      restarted = [true],
      window_rule = [:last_frac],
@@ -221,7 +221,7 @@ Restart histories instead use the final two thirds of their own recorded interva
 This selection does not establish stationarity of every diagnostic."""
 const SAT_T_EDDY = 2.0
 
-"""Match compare_spectrum.jl's fresh/restart window using absolute t/t_eddy."""
+"""Select the fresh or restart averaging window using absolute t/t_eddy."""
 function conv_history_window(t::AbstractVector)
     isempty(t) && error("Empty convergence history")
     elapsed = Float64.(t) .- minimum(t)
@@ -402,7 +402,7 @@ function parse_cli(args = ARGS)
     if production
         is_production_run_defined() ||
             error("--production given but PRODUCTION_RUN is still the placeholder " *
-                  "\"$PRODUCTION_RUN\" — set it in production/runs.jl (§13.1).")
+                  "\"$PRODUCTION_RUN\" — set it in production/runs.jl.")
         # Production selection takes precedence over --run regardless of argument order.
         run == TEST_RUN ||
             @warn "--production overrides --run \"$run\" — building PRODUCTION_RUN = \"$PRODUCTION_RUN\""

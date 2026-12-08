@@ -1,4 +1,4 @@
-# Machine detection, data paths, and batch-layout defaults.
+# Machine detection and data paths.
 # RECON_MACHINE=stampede3|local overrides detection.
 # RECON_DATA_ROOT overrides the directory containing run folders.
 
@@ -85,46 +85,6 @@ Vector form of [`data_root`](@ref); forward-compatible with a machine that
 splits runs across more than one filesystem.
 """
 data_roots() = [data_root()]
-
-# Stampede3 batch facts (scripts/make_sbatch.jl)
-"""
-    SLURM_ACCOUNT
-
-Legacy default charge account for generated batch scripts, also still used by
-`scripts/compare.sh`. Production analysis uses `TG-PHY260428`: pass that account
-explicitly to the generator. `scripts/overview.sh` and `apj_figures.sbatch` already
-use the production-analysis allocation. See the workspace allocation table.
-"""
-const SLURM_ACCOUNT = "TG-PHY240116"
-
-"""
-SLURM_PARTITIONS
-
-Historical resource defaults used by the batch helper. These are not live
-queue limits; verify current site policy and allocation access before submission.
-"""
-const SLURM_PARTITIONS = Dict(
-    "skx-dev" => (cores = 48,  mem_gb = 192, usable_gb = 180, max_hours = 2,
-                  dev = true,
-                  note = "2x Xeon Platinum 8160, 192 GB DDR4; development queue"),
-    "skx"     => (cores = 48,  mem_gb = 192, usable_gb = 180, max_hours = 48,
-                  dev = false,
-                  note = "2x Xeon Platinum 8160, 192 GB DDR4"),
-    "spr"     => (cores = 112, mem_gb = 128, usable_gb = 118, max_hours = 48,
-                  dev = false,
-                  note = "2x Xeon CPU Max 9480, 128 GB HBM2e (no DDR)"),
-    "icx"     => (cores = 80,  mem_gb = 256, usable_gb = 240, max_hours = 48,
-                  dev = false,
-                  note = "2x Xeon Platinum 8380, 256 GB DDR4"),
-)
-
-"""
-partition_for(n::Integer) -> String
-
-Return the legacy grid-size queue suggestion. This heuristic does not validate
-working memory, current queue limits, or access to a particular node type.
-"""
-partition_for(n::Integer) = n <= 256 ? "skx-dev" : n <= 512 ? "spr" : "icx"
 
 # Reporting
 """

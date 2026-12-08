@@ -2,7 +2,7 @@
 # Evolution panels use selected snapshots; heating/cooling panels use the latest only.
 # Dispersion bands describe cell scatter, not uncertainty of the mean.
 
-include(joinpath(@__DIR__, "cache_io.jl"))     # → runs.jl → apj_style.jl → evolution.jl
+include(joinpath(@__DIR__, "cache_io.jl"))
 
 const STACK_DECOR_W = 44.0
 const STACK_DECOR_H = 54.0

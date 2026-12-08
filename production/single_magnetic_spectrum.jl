@@ -1,6 +1,6 @@
 # Appendix A at the selected resolution-sequence snapshots. Read native Fourier
 # shells only. The independent magnetic cache never replaces a snapshot cache.
-if !@isdefined(render_magnetic_spectra)
+if !@isdefined(spectra_series)
     include(joinpath(@__DIR__, "magnetic_spectra.jl"))
 end
 
@@ -85,42 +85,4 @@ function highres_spectrum_series(run, index; native_cache=nothing)
     all(x -> isfinite(x) && x > 0, Mk) || error("Invalid interpolated spectrum for $run")
     return (; run, nx1=target.nx, eta=target.eta, t_eddy=target.t_eddy, kn, Mk,
             m_bounds=extrema(vcat(native.Mk, Mk)))
-end
-
-function render_highres_spectra(series, name; fig_dir=FIG_DIR, preview_dir=PREVIEW_DIR,
-                                colors=nothing, legend_style=SPECTRA_LEGEND_STYLE, label_snapshot=true)
-    # Keep Appendix A's ordinate whenever it contains the entire curve. If a new
-    # native high-k tail extends farther, include it with the same log padding.
-    lo = minimum(s -> first(s.m_bounds), series)
-    hi = maximum(s -> last(s.m_bounds), series)
-    ylo, yhi = LIMITS.Mk
-    ylims = (lo < ylo ? lo / 1.2 : ylo, hi > yhi ? hi * 1.2 : yhi)
-    return render_magnetic_spectra(series, name; kn_limits=HIGH_RES_SPECTRA_KN, mk_limits=ylims,
-                                   label_snapshot, fig_dir, preview_dir, colors, legend_style)
-end
-
-"""Overlay the sampled 5η_ref sequence. By default 512³ comes from the original Appendix A cache."""
-function make_resolution_magnetic_comparison(cache1024::AbstractString, cache2048::AbstractString;
-                                             native512=nothing, fig_dir=FIG_DIR, preview_dir=PREVIEW_DIR)
-    sources = ((SPECTRUM_512_RUN, native512), ("1024_eta8e-4", cache1024), ("2048_eta3e-4", cache2048))
-    series = [highres_spectrum_series(run, single_spectrum_target(run).index; native_cache=path)
-              for (run, path) in sources]
-    colors = [resolution_style(s.nx1).color for s in series]
-    return render_highres_spectra(series, "magnetic_spectra_512_1024_2048"; fig_dir, preview_dir, colors,
-                                  legend_style=RESOLUTION_SPECTRA_LEGEND_STYLE)
-end
-
-"""Write one high-resolution compensated spectrum with the Appendix A estimator and layout."""
-function make_single_magnetic_spectrum(run, index; native_cache=nothing)
-    series = highres_spectrum_series(run, index; native_cache)
-    return render_highres_spectra([series], "magnetic_spectrum_" * run)
-end
-
-"""Overlay the two selected native spectra, each on its own measured shell grid."""
-function make_highres_magnetic_comparison(cache1024::AbstractString, cache2048::AbstractString;
-                                          fig_dir=FIG_DIR, preview_dir=PREVIEW_DIR)
-    sources = (("1024_eta8e-4", cache1024), ("2048_eta3e-4", cache2048))
-    series = [highres_spectrum_series(run, single_spectrum_target(run).index; native_cache=path)
-              for (run, path) in sources]
-    return render_highres_spectra(series, "magnetic_spectra_1024_2048"; fig_dir, preview_dir)
 end

@@ -1,6 +1,5 @@
 """Additive, volume-aware temperature energetics from physical cell quantities.
 
-No snapshot reader, smoothing, source evaluator, or plotting dependency lives here.
 Inputs are cgs (K, g cm^-3, cm^3, erg cm^-3 s^-1); synthetic tests may use
 any mutually consistent units. Positive finite density, temperature, and cell
 volume and finite nonnegative source rates are required for every cell.

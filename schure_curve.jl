@@ -6,11 +6,10 @@
 # for an isobarically stable hot equilibrium.
 #
 # Inputs: setups/schure_cie_table2.txt and setups/schure_dm72_lowT_table3.txt.
-# Outputs: setups/cooling_tables/icm_schure_cooling.txt and a diagnostic PDF.
+# Output: setups/cooling_tables/icm_schure_cooling.txt.
 # Runtime production analysis uses each run's own cooling table.
 
 using Printf
-using CairoMakie
 
 if !@isdefined(_FILE_READER_LOADED)
     include("file_reader.jl")
@@ -156,30 +155,20 @@ function find_logfi(tab::SchureTable, logT_anchor::Real, logLambda_target::Real)
     return _interp1(logLambda_target, cols, tab.logfi)  # invert: x=logL, y=logfi
 end
 
-# Main
-
+"""Write the Schure cooling table and report its equilibrium temperatures and normalization."""
 function generate_schure_curve(;
-    # composition / convention
     X           = 0.7,          # hydrogen mass fraction (matches cooling.hpp)
-    # engineered hot cap (pins the stable hot equilibrium, as in cooling_curve.jl)
     T_hot       = 3.5e7,        # hot stable equilibrium [K] (~3 keV ICM)
-    alpha_hi    = 10.0,         # cap slope (MUST be > 2 for a stable hot equilibrium)
-    heat_frac   = 0.4,          # Ė = f * (n_e n_H Lambda_table)(T0) = f * NE_NH * n0^2 * Lambda_table(T0) (0.4 for fiducial, 0.8 for testing)
-    # grafting / ionization
+    alpha_hi    = 10.0,         # cap slope (> 2 gives a stable hot equilibrium)
+    heat_frac   = 0.4,          # fraction of the cooling rate at (T0, n0)
     T_split     = 1.0e4,        # Table 3 (below) <-> Table 2 CIE (above)
     fi_cold     = nothing,      # f_i for T < T_split; `nothing` => derive by continuity at T_split
-    # table grid
     n_points    = 150,
     T_min       = 1.0e2,
-    T_max       = 3.5e8,        # engineered cap covers the top, so Table-2 ceiling is irrelevant
-    # input / output paths
+    T_max       = 3.5e8,        # upper table temperature [K]
     table3_path = "./setups/schure_dm72_lowT_table3.txt",
     table2_path = "./setups/schure_cie_table2.txt",
     table_path  = "./setups/cooling_tables/icm_schure_cooling.txt",
-    ppl_ref_path= "./setups/cooling_tables/icm_ppl_cooling.txt",  # for the dashed comparison only
-    save_plot   = true,
-    plot_dir    = "./results/",
-    plot_name   = "schure_curve.pdf",
     job_dir     = resolve_job_dir("256_eta5e-3_kappa0"),
 )
 
@@ -205,8 +194,7 @@ function generate_schure_curve(;
     @assert isapprox(_interp1(cie.logT[20], cie.logT, cie.logLhd), cie.logLhd[20]; atol=1e-9) #=
         =# "Table-2 interpolation node-recovery failed"
 
-    # Fail loudly rather than silently clamp/extrapolate beyond the Schure data coverage
-    # (_interp1 clamps to endpoints; these guards keep the grid strictly inside both tables).
+    # _interp1 clamps to endpoints; require the requested grid to remain within the source tables.
     T_min >= 10.0^tab3.logT[1] ||
         error("T_min=$(T_min) K below Table 3 floor $(round(10.0^tab3.logT[1]))K (would extrapolate)")
     (10.0^cie.logT[1] <= T_split) ||
@@ -252,9 +240,7 @@ function generate_schure_curve(;
     # Final combined cooling function
     Lambda_of(T::Real) = T >= T_hi ? Lambda_eng(T) : L_schure(T)
 
-    # Continuity checks
-    # at T_split: the cold (Table 3 @ f_i) and CIE (Table 2) log Lambda_hd must coincide by the
-    # f_i continuity construction -- check the log quantity f_i was solved for, to ~machine precision.
+    # Check continuity in the logarithmic quantity used to determine f_i.
     @assert isapprox(schure_logLambda(tab3, log10(T_split), logfi_star), logLhd_split_cie; atol=1e-9) #=
         =# "f_i continuity at T_split failed (cold Table-3 != CIE Table-2 Lambda_hd at 1e4 K)"
     @assert T_hi <= 10.0^cie.logT[end] "T_hi above Table 2 ceiling (would extrapolate CIE)"
@@ -305,123 +291,9 @@ function generate_schure_curve(;
         end
     end
 
-    # Plot (two panels), normalized by T0 and Lambda(T0)
-    T_plot = 10 .^ range(log10(max(T_min,30.0)/T0), log10(T_max/T0), length=900)
-    T_abs  = T_plot .* T0
-    seg(T) = T < T_split ? :cold : (T < T_hi ? :cie : :cap)
-
-    Lam_norm = [Lambda_of(T)/Lambda_T0 for T in T_abs]
-    # PPL reference (dashed) from the old table, if present
-    have_ppl = isfile(ppl_ref_path)
-    ppl_norm = have_ppl ? begin
-        ref = read_cool_table(ppl_ref_path)
-        [interp_cool_table(ref, T; column="Lambda")/Lambda_T0 for T in T_abs]
-    end : Float64[]
-    # tabulated Table-3 f_i grid curves (T < T_split only)
-    fi_curves = [[ (T < T_split ? conv*10.0^schure_logLambda(tab3, log10(T), lf) : NaN)/Lambda_T0
-                   for T in T_abs ] for lf in tab3.logfi]
-
-    P_ratios   = [0.3, 0.5, 0.7, 1.0, 1.5, 2.0, 3.0]
-    heat_curves = [heat_frac .* T_plot.^2 ./ Pf^2 for Pf in P_ratios]
-    P_eq = [ T_plot[i]*sqrt(heat_frac*Lambda_T0/Lambda_of(T_abs[i])) for i in eachindex(T_plot) ]
-
-    n_P = length(P_ratios)
-    lerp_color(t) = RGBf(0.93 + (0.55-0.93)*t, 0.49 + (0.35-0.49)*t, 0.19 + (0.75-0.19)*t)
-    P_colors = [lerp_color((i-1)/(n_P-1)) for i in 1:n_P]
-    fi_color(t) = RGBf(0.20 + (0.30-0.20)*t, 0.55 + (0.20-0.55)*t, 0.85 + (0.55-0.85)*t)
-    fi_colors = [fi_color((j-1)/(length(tab3.logfi)-1)) for j in eachindex(tab3.logfi)]
-
-    seg_color = Dict(:cold=>RGBf(0.15,0.45,0.75), :cie=>:black, :cap=>RGBf(0.80,0.25,0.20))
-
-    fig = Figure(size = (560, 700), fontsize = 15, figure_padding = (5, 10, 5, 10))
-
-    ax1 = Axis(fig[1, 1],
-        ylabel = L"\Lambda\;/\;\Lambda(T_0)\quad,\quad \dot{E}/(n_e n_H)/\Lambda(T_0)",
-        yscale = log10, xscale = log10,
-        limits = (T_plot[1], T_plot[end], 1e-7, 1e5),
-        xticklabelsvisible = false,
-        xminorticksvisible = true, xminorticks = IntervalsBetween(9),
-        yminorticksvisible = true, yminorticks = IntervalsBetween(9),
-        xticksize = 6, xminorticksize = 3, yticksize = 6, yminorticksize = 3,
-        xtickalign = 1, ytickalign = 1, xminortickalign = 1, yminortickalign = 1,
-        xticksmirrored = true, yticksmirrored = true,
-        xgridvisible = false, ygridvisible = false, spinewidth = 1.5,
-    )
-    for j in 1:n_P
-        lines!(ax1, T_plot, heat_curves[j], color = P_colors[j], linewidth = 1.1)
-    end
-    for (j, lf) in enumerate(tab3.logfi)
-        lines!(ax1, T_plot, fi_curves[j], color = fi_colors[j], linewidth = 1.0, linestyle = :dot)
-    end
-    if have_ppl
-        lines!(ax1, T_plot, ppl_norm, color = (:gray55, 0.9), linewidth = 1.6, linestyle = :dash)
-    end
-    # combined curve, colored by segment
-    for sgn in (:cold, :cie, :cap)
-        ys = [seg(T)==sgn ? Lambda_of(T)/Lambda_T0 : NaN for T in T_abs]
-        lines!(ax1, T_plot, ys, color = seg_color[sgn], linewidth = 2.8)
-    end
-    # guides + equilibria
-    vlines!(ax1, [T_split/T0, T_hi/T0, T_hot/T0], color = (:gray70, 0.7),
-            linewidth = 0.9, linestyle = :dashdot)
-    for e in equilibria
-        scatter!(ax1, [e.T/T0], [Lambda_of(e.T)/Lambda_T0], markersize = 14,
-                 color = e.stable ? :firebrick : :black, marker = e.stable ? :circle : :diamond,
-                 strokewidth = 1.5, strokecolor = :white)
-    end
-    text!(ax1, T_plot[1]*1.3, 3e-6,
-          text = L"f_i \approx %$(round(fi_star, sigdigits=2)),\;\; \mathrm{conv}=%$(round(conv,digits=3))",
-          fontsize = 12, color = :black, align = (:left, :bottom))
-
-    Legend(fig[1, 1],
-        [LineElement(color = seg_color[:cold], linewidth = 2.8),
-         LineElement(color = seg_color[:cie],  linewidth = 2.8),
-         LineElement(color = seg_color[:cap],  linewidth = 2.8),
-         LineElement(color = :gray55, linewidth = 1.6, linestyle = :dash),
-         LineElement(color = fi_colors[2], linewidth = 1.0, linestyle = :dot),
-         LineElement(color = :gray60, linewidth = 1.1),
-         MarkerElement(marker=:circle, color=:firebrick, markersize=12, strokewidth=1.5, strokecolor=:white),
-         MarkerElement(marker=:diamond, color=:black, markersize=12, strokewidth=1.5, strokecolor=:white)],
-        [L"\Lambda\;\mathrm{Tab.3}\,(T<10^4)", L"\Lambda\;\mathrm{Tab.2\,CIE}", L"\Lambda\;\mathrm{cap}",
-         L"\Lambda\;\mathrm{(PPL,\,old)}", L"\Lambda_{hd}\,f_i\,\mathrm{grid}", L"\dot{E}_{\mathrm{heat}}/(n_e n_H)",
-         L"\mathrm{stable\,eq.}", L"\mathrm{unstable\,eq.}"],
-        tellheight=false, tellwidth=false, halign=:left, valign=:top, margin=(8,8,8,8),
-        framevisible=false, labelsize=11, rowgap=1, patchsize=(16,12), nbanks=1)
-
-    ax2 = Axis(fig[2, 1],
-        xlabel = L"T\;/\;T_0", ylabel = L"P_{\mathrm{eq}}\;/\;P_0",
-        yscale = log10, xscale = log10,
-        limits = (T_plot[1], T_plot[end], 1e-2, 8e0),
-        xminorticksvisible = true, xminorticks = IntervalsBetween(9),
-        yminorticksvisible = true, yminorticks = IntervalsBetween(9),
-        xticksize = 6, xminorticksize = 3, yticksize = 6, yminorticksize = 3,
-        xtickalign = 1, ytickalign = 1, xminortickalign = 1, yminortickalign = 1,
-        xticksmirrored = true, yticksmirrored = true,
-        xgridvisible = false, ygridvisible = false, spinewidth = 1.5,
-    )
-    band!(ax2, T_plot, P_eq, fill(10.0, length(T_plot)), color = (:steelblue, 0.25))
-    band!(ax2, T_plot, fill(0.01, length(T_plot)), P_eq, color = (:darkorange, 0.25))
-    lines!(ax2, T_plot, P_eq, color = :black, linewidth = 2.5)
-    vlines!(ax2, [T_split/T0, T_hi/T0, T_hot/T0], color=(:gray70,0.7), linewidth=0.9, linestyle=:dashdot)
-    text!(ax2, T_plot[2]*4, 0.8, text="cooling", fontsize=14, color=:steelblue, font=:italic)
-    text!(ax2, T_plot[end]*0.04, 0.05, text="heating", fontsize=14, color=:darkorange, font=:italic)
-
-    rowgap!(fig.layout, 5)
-    if save_plot
-        mkpath(plot_dir)
-        out = joinpath(plot_dir, plot_name)
-        save(out, fig, pt_per_unit = 1)
-        println("  Plot saved: $(out)")
-    end
-    display(fig)
-
     # Diagnostics
     Myr = 3.156e13
-    # dedt_heat and t_cool MUST use the n_e n_H cooling RATE (= NE_NH_PER_NTOT2·n0²·Λ, the rate the
-    # Townsend solver applies), NOT a raw n0²·Λ. NE_NH_PER_NTOT2 = μ²/(μ_e μ_h) ≈ 0.2267 is the DENSITY
-    # prefactor and is SEPARATE from the table's conv = 2X/(1+X) = 0.8235 (already baked into Lambda_T0).
-    # Route through the single source of truth (parameters.jl) so `heat_frac` is honestly a fraction of
-    # the TRUE cooling rate; a bare n0²·Λ would over-state dedt_heat and under-state t_cool by ~4.41×.
+    # Both rates use n_e n_H, independently of the convention factor already in Lambda_T0.
     Ė_heat = heat_frac * cooling_rate_cgs(n0, Lambda_T0)   # f × (n_e n_H Λ)(T0,n0)  [erg cm⁻³ s⁻¹]
     t_cool = cooling_time_cgs(n0, T0, Lambda_T0)           # (3/2) n_tot kB T0 / (n_e n_H Λ)  [s]
     cold_eq = filter(e -> e.T < T_hi && e.stable, equilibria)
@@ -432,7 +304,7 @@ function generate_schure_curve(;
     println("=" ^ 72)
     @printf("  X = %.2f  =>  conv = 2X/(1+X) = %.5f  ((n_e/n_H)_FI = %.5f)\n", X, conv, (1+X)/(2X))
     @printf("  T0 = %.2e K, n0 = %.3f cm^-3\n", T0, n0)
-    @printf("  Lambda(T0) = %.4e erg cm^3 s^-1  (was KIGS 1.41e-22)\n", Lambda_T0)
+    @printf("  Lambda(T0) = %.4e erg cm^3 s^-1\n", Lambda_T0)
     println()
     @printf("  cold branch (T<%.0e K): Table 3 at f_i = %.4e (log10 = %.4f)\n", T_split, fi_star, logfi_star)
     @printf("     chosen for continuity with Table-2 CIE Lambda_hd(1e4)=%.3e\n", 10.0^logLhd_split_cie)
@@ -447,10 +319,7 @@ function generate_schure_curve(;
     end
     println()
     if isempty(cold_eq)
-        println("  NOTE (honest): no stable cold equilibrium under uniform heating -- the cold/warm")
-        println("  phase forms by thermal instability and (in the runs) is sustained by targeted")
-        println("  Ohmic/reconnection heating, not the uniform thermostat. The stable point is the")
-        @printf("  engineered hot cap at T_hot = %.2e K (slope %.0f).\n", T_hot, alpha_hi)
+        @printf("  No stable equilibrium below the hot cap at T_hot = %.2e K.\n", T_hot)
     end
     println()
     @printf("  Cooling time t_cool(T0) = %.3f Myr\n", t_cool/Myr)

@@ -5,8 +5,6 @@
 include(joinpath(@__DIR__, "runs.jl"))
 
 using HDF5
-using SHA: sha256
-include(joinpath(@__DIR__, "heating_statistics.jl"))
 using FFTW
 using OhMyThreads: tmap
 using Printf
@@ -27,11 +25,6 @@ const PROF_T_MIN_FRAC = 1.0e-3      # × T0
 const PROF_T_MAX_FRAC = 1.0e2       # × T0
 const PROF_NBINS      = 128
 const PROF_NSIGMA     = 2
-
-# Both phase channels use one logarithmic histogram grid.
-const PHASE_T_RANGE     = (1.0e-3, 1.0e2)    # T/T0
-const PHASE_RATIO_RANGE = (1.0e-5, 1.0e3)    # Q/(n_e n_H Λ)
-const PHASE_NX, PHASE_NY = 128, 128
 
 _f32(a) = Array{Float32}(a)
 _f64(a) = Array{Float64}(a)
@@ -123,30 +116,6 @@ function one_profile(q::Symbol, params, data::Dict, cool_table::Dict,
     return (T = T ./ params.T0, v = v, lo = lo, hi = hi)
 end
 
-"""Histogram both heating/cooling channels on the same logarithmic grid."""
-function phase_grids(params, data::Dict, cool_table::Dict)
-    f = ohmic_cooling_fields(params, data, cool_table)
-    T_over_T0 = Float64.(f.T_cgs) ./ params.temp0_cgs
-    a = phase_histogram_2d(T_over_T0, f.ratio, PHASE_T_RANGE..., PHASE_RATIO_RANGE...;
-                           nx = PHASE_NX, ny = PHASE_NY)
-    b = phase_histogram_2d(T_over_T0, f.visc_ratio, PHASE_T_RANGE..., PHASE_RATIO_RANGE...;
-                           nx = PHASE_NX, ny = PHASE_NY)
-    for (channel, h) in (("ohmic", a), ("viscous", b))
-        h.n_clipped == 0 && continue
-        pct = round(100 * h.n_clipped / length(T_over_T0); digits = 2)
-        @warn "phase_grids: $channel clipped $(h.n_clipped) cells ($pct% of all cells). " *
-              "T/T0 outside $(PHASE_T_RANGE): below=$(h.n_x_low), above=$(h.n_x_high); " *
-              "Q/cooling outside $(PHASE_RATIO_RANGE): below=$(h.n_y_low), above=$(h.n_y_high). " *
-              "Per-bound counts can overlap; nonpositive values are excluded separately. " *
-              "Inspect the crossed bounds before changing the phase window."
-    end
-    bounds(h) = (T_low = h.n_x_low, T_high = h.n_x_high,
-                 ratio_low = h.n_y_low, ratio_high = h.n_y_high)
-    return (T = a.x_centres, ratio = a.y_centres, H_ohm = a.H, H_visc = b.H,
-            n_clipped_ohm = a.n_clipped, n_clipped_visc = b.n_clipped,
-            clipped_bounds_ohm = bounds(a), clipped_bounds_visc = bounds(b))
-end
-
 """Return k^(5/3) times Fourier-energy shell sums against kL/(2pi), with smoothed curves.
 The logarithmic shell sums are not divided by shell width."""
 function compensated_spectra(params, data::Dict)
@@ -163,10 +132,10 @@ function compensated_spectra(params, data::Dict)
             Mk = out[:M].c,  Mk_s = out[:M].c_s)
 end
 
-"""Reduce requested slices, profiles, spectra, or phase histograms from one snapshot.
+"""Reduce requested slices, profiles, or spectra from one snapshot.
 Release its fields before loading another."""
 function reduce_snapshot(run_name::AbstractString, snap, params, cool_table::Dict;
-                         kinds = (:slices, :profiles, :spectra, :phase),
+                         kinds = (:slices, :profiles, :spectra),
                          force::Bool = false)
     out = snap_cache_path(run_name, snap.index)
     mkpath(dirname(out))
@@ -228,12 +197,6 @@ function reduce_snapshot(run_name::AbstractString, snap, params, cool_table::Dic
             FFTW.set_num_threads(1)
             warm_fft_plan(nx1, nx2, nx3)
             compensated_spectra(params, data)
-        end
-    end
-
-    if :phase in kinds
-        results[:phase] = _reduction_stage("snapshot $(snap.index): phase histograms") do
-            phase_grids(params, data, cool_table)
         end
     end
 
@@ -324,20 +287,7 @@ function _write_snapshot_file(path, run_name, snap, params, results; preserve::B
             end
         end
 
-        if haskey(results, :phase)
-            p = results[:phase]
-            _put!(fid, "phase/T",      _f64(p.T))
-            _put!(fid, "phase/ratio",  _f64(p.ratio))
-            _put!(fid, "phase/H_ohm",  _f32(p.H_ohm))
-            _put!(fid, "phase/H_visc", _f32(p.H_visc))
-            a["phase_n_clipped_ohm"]  = Int(p.n_clipped_ohm)
-            a["phase_n_clipped_visc"] = Int(p.n_clipped_visc)
-            for channel in (:ohm, :visc)
-                for (bound, count) in pairs(getproperty(p, Symbol("clipped_bounds_", channel)))
-                    a["phase_n_clipped_$(channel)_$(bound)"] = Int(count)
-                end
-            end
-        end
+
     end
     return path
 end
@@ -435,7 +385,7 @@ end
 
 """Reduce selected snapshots and run-level products into the run’s cache directory."""
 function reduce_run(run_name::AbstractString;
-                    kinds = (:slices, :profiles, :spectra, :phase),
+                    kinds = (:slices, :profiles, :spectra),
                     n::Integer = N_SNAPSHOTS, force::Bool = false)
     params = run_params(run_name)
     snaps  = production_snapshots(run_name; n = n)
@@ -558,106 +508,13 @@ end
 
 """Reduce the latest eligible snapshot into a small independent joint-heating cache."""
 # Stream only density, pressure, and saved heating fields for the independent joint cache.
-function reduce_heating_correlation(run_name::AbstractString; force::Bool=false)
-    params = run_params(run_name)
-    snap = last(production_snapshots(run_name))
-    source = joinpath(resolve_job_dir(run_name), snap.file)
-    out = joinpath(run_cache_dir(run_name), "heating_correlation.h5")
-    input_hash = bytes2hex(sha256(read(athinput_path(run_name))))
-    if !force && isfile(out)
-        valid = h5open(out,"r") do f
-            a = attrs(f)
-            all(haskey(f,k) for k in ("edges","H_all","H_cold","cold_moments")) &&
-            get(a,"heating_schema_version",-1) == HEATING_CACHE_VERSION &&
-            get(a,"run","") == run_name && get(a,"source_snapshot","") == snap.file &&
-            get(a,"source_size",-1) == filesize(source) &&
-            get(a,"source_mtime",-1.) == mtime(source) &&
-            get(a,"athinput_sha256","") == input_hash
-        end
-        valid && (@info "cached joint heating: $out"; return out)
-    end
-    s = HeatingAccumulator()
-    grid = athdf_grid(source) # also rejects genuinely mixed-level AMR
-    h5open(source,"r") do f
-        variables = String.(read_attribute(f,"VariableNames"))
-        datasets = String.(read_attribute(f,"DatasetNames"))
-        counts = Int.(read_attribute(f,"NumVariables"))
-        locations = Dict{String,Tuple{String,Int}}()
-        offset=0
-        for (dataset,n) in zip(datasets,counts)
-            for j in 1:n; locations[variables[offset+j]] = (dataset,j); end
-            offset += n
-        end
-        required = ("rho","press","ohmic_heating","viscous_heating")
-        all(haskey(locations,k) for k in required) || error("Missing saved primitive/heating fields in $source")
-        blocks = Int(read_attribute(f,"NumMeshBlocks"))
-        mbcells = prod(Int.(read_attribute(f,"MeshBlockSize")))
-        mbcells*blocks == prod(grid.nx) || error("Incomplete uniform-grid snapshot: $source")
-        # Bound each four-field MeshBlock batch to about 64 MiB for Float32 input.
-        batch = max(1, floor(Int, 64*2^20/(4*4*mbcells)))
-        handles = [f[locations[k][1]] for k in required]
-        try
-            for firstblock in 1:batch:blocks
-                rr = firstblock:min(firstblock+batch-1,blocks)
-                fields = [handles[i][:,:,:,rr,locations[k][2]] for (i,k) in enumerate(required)]
-                accumulate_heating!(s, fields..., params.units.pres_cgs/params.units.time_cgs,
-                                    params.units.temp_cgs; T_window=HALPHA_T_WINDOW_K)
-            end
-        finally
-            foreach(close,handles)
-        end
-    end
-    fit = heating_fit(s)
-    isfinite(fit.slope) || error("Too few or degenerate positive cold cells for a log-log heating fit: $source")
-    # Check support for all requested population levels before caching.
-    cold_contour_levels(s.cold; total=s.n_cold)
-    mkpath(dirname(out))
-    tmp = tempname(dirname(out))
-    try
-        h5open(tmp,"w") do f
-            a=attrs(f)
-            for (k,v) in (("heating_schema_version",HEATING_CACHE_VERSION),("run",String(run_name)),
-                          ("source_snapshot",snap.file),("source_size",filesize(source)),
-                          ("source_mtime",mtime(source)),("athinput_sha256",input_hash),
-                          ("index",snap.index),("t_code",snap.t_code),("t_eddy",snap.t_eddy),
-                          ("nx1",grid.nx[1]),("nx2",grid.nx[2]),("nx3",grid.nx[3]),
-                          ("T_lo_K",HALPHA_T_WINDOW_K[1]),("T_hi_K",HALPHA_T_WINDOW_K[2]),
-                          ("rate_cgs_factor",params.units.pres_cgs/params.units.time_cgs),
-                          ("n_cells",s.n_cells),("n_positive",s.n_positive),("n_cold",s.n_cold),
-                          ("clipped_all",s.clipped_all),("clipped_cold",s.clipped_cold),
-                          ("fit_method","unbinned OLS log10(visc) on log10(ohm); equal cell weights; all positive cold cells"))
-                a[k]=v
-            end
-            for (k,v) in pairs(fit); a["fit_"*String(k)]=v; end
-            f["edges"] = 10.0 .^ collect(range(HEATING_LOG_RANGE...;length=HEATING_NBINS+1))
-            f["H_all"]=s.all; f["H_cold"]=s.cold
-            for k in fieldnames(HeatingBinMoments)
-                f["cold_moments/"*String(k)] = getfield(s.bins,k)
-            end
-        end
-        mv(tmp,out;force=true)
-    finally
-        isfile(tmp) && rm(tmp)
-    end
-    @info "wrote joint heating: $out; cold cells=$(s.n_cold), slope=$(fit.slope), R²=$(fit.r2)"
-    return out
-end
-
 """The `--stage reduce` body of make_all.jl."""
 function reduce_all(cfg; force::Bool = false)
     if snapshot_maps_only(cfg)
         reduce_snapshot_maps(snapshot_maps_run(cfg); force = force)
         return nothing
     end
-    if cfg.figs == ["HEATING_CORRELATION"]
-        get(cfg,:slices_only,false) && error("Heating correlations require volume data, not --slices-only.")
-        reduce_heating_correlation(cfg.run; force=force)
-        return nothing
-    end
     reduce_run(cfg.run; force = force)
-    if isempty(cfg.figs) || "HEATING_CORRELATION" in cfg.figs
-        reduce_heating_correlation(cfg.run; force=force)
-    end
     # The production map source has a separate midplane-only reduction.
     if includes_snapshot_maps(cfg) && snapshot_maps_run(cfg) != cfg.run
         reduce_snapshot_maps(snapshot_maps_run(cfg); force = force)

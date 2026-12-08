@@ -10,20 +10,6 @@ function spectra_label(nx1::Integer, eta::Real; with_res::Bool = true)
     return L"%$(res),\; %$(eta_body)"
 end
 
-"""Use the controlled 512³ scan. A transferred snapshot cache is sufficient; a
-history-only run.h5 is not. Production requires all nine curves. Test mode
-can fall back to the working run if no scan member has a usable spectrum."""
-function spectra_runs_for(cfg)
-    have_cache = [String(n) for n in SPECTRA_RUNS if has_snapshot_cache(n)]
-    names = resolve_runs([n for n in SPECTRA_RUNS if !(String(n) in have_cache)];
-                         production = cfg.production)
-    names = [String(n) for n in SPECTRA_RUNS if String(n) in names || String(n) in have_cache]
-    isempty(names) || return names
-    @warn "magnetic_spectra: no member of SPECTRA_RUNS is available — falling back to " *
-          "\"$(cfg.run)\" alone. That is NOT the η scan this figure exists to show."
-    return [String(cfg.run)]
-end
-
 """`(run, nx1, eta, t_eddy, kn, Mk)` per run, sorted by resolution and then by decreasing η."""
 function spectra_series(names; production::Bool = false)
     series = NamedTuple[]
@@ -54,51 +40,6 @@ function spectra_series(names; production::Bool = false)
     end
     sort!(series; by = s -> (s.nx1, -s.eta))
     return series
-end
-
-"""Report spectra that extend outside the selected plotting limits."""
-function warn_if_clipped(series)
-    for s in series
-        k, M = finite_pairs(s.kn, s.Mk)
-        isempty(M) && continue
-        lo, hi = extrema(M)
-        if lo < LIMITS.Mk[1] || hi > LIMITS.Mk[2]
-            @warn "magnetic_spectra: $(s.run) spans k^{5/3}M(k) = $lo .. $hi, outside LIMITS.Mk = $(LIMITS.Mk)"
-        end
-        maximum(k) > LIMITS.kn[2] &&
-            @warn "the magnetic-spectra figure: \"$(s.run)\" reaches kL/2π = $(round(maximum(k); digits = 1)), " *
-                  "past LIMITS.kn = $(LIMITS.kn) — its Nyquist end is CLIPPED."
-    end
-    return nothing
-end
-
-"""Render the standalone 512³ diffusivity survey from snapshot caches."""
-function make_magnetic_spectra(cfg)
-    names  = spectra_runs_for(cfg)
-    series = spectra_series(names; production = cfg.production)
-    if isempty(series) && !cfg.production && !(String(cfg.run) in names)
-        @warn "the magnetic-spectra figure: no member of SPECTRA_RUNS has a usable cached " *
-              "snapshot — falling back to \"$(cfg.run)\" alone. That is NOT the η scan this " *
-              "figure exists to show."
-        series = spectra_series([String(cfg.run)]; production = false)
-    end
-    isempty(series) && error("the magnetic-spectra figure: no run has a cached spectrum. Reduce at least " *
-                             "\"$(cfg.run)\" first (production/reduce.jl --run $(cfg.run)).")
-
-    length(series) == 1 &&
-        @warn "the magnetic-spectra figure is a PLACEHOLDER: only \"$(series[1].run)\" has a cached spectrum, " *
-              "and the figure exists to compare the 512³ resistivity scan."
-
-    extras = [s.run for s in series if !(s.run in SPECTRA_RUNS)]
-    isempty(extras) ||
-        @warn "the magnetic-spectra figure: $(join(extras, ", ")) is drawn but is NOT in SPECTRA_RUNS — it was " *
-              "appended so the figure is never empty. It may differ from the intended series " *
-              "in more than η (conduction, heating cutoff); check before this figure ships."
-
-    @info "magnetic_spectra: " * join(["$(s.run) ($(s.nx1)³, η = $(s.eta), " *
-                              "t/t_eddy = $(round(s.t_eddy; digits = 2)))" for s in series], "; ")
-    warn_if_clipped(series)
-    return render_magnetic_spectra(series, "magnetic_spectra"; reverse_legend=true)
 end
 
 """Draw previously reduced spectra, returning handles in their original drawing order."""
@@ -151,42 +92,4 @@ function spectrum_tail_inset!(fig, ax, scan, colors, channel; ylimits, yticks, y
     end
     limits!(inset, klo, khi, ylo, yhi)
     return inset
-end
-
-"""Draw measured spectra with the Appendix A axes, line styles and page geometry."""
-function render_magnetic_spectra(series, name; kn_limits=LIMITS.kn, mk_limits=LIMITS.Mk,
-                                 label_snapshot=false, fig_dir=FIG_DIR, preview_dir=PREVIEW_DIR,
-                                 colors=nothing, legend_style=SPECTRA_LEGEND_STYLE,
-                                 reverse_legend=false)
-    with_theme(APJ_THEME) do
-        pw = COL_W - 44
-        ph = 0.68 * pw
-        fig = apj_figure(:single; height = ph + 34)     # + x tick labels, x label, padding
-        gl  = fig[1, 1] = GridLayout()
-
-        ax = Axis(gl[1, 1]; width = pw, height = ph,
-                  xlabel = LBL.k, ylabel = LBL.Mk, loglog()...)
-
-        cols = if !isnothing(colors)
-            colors
-        elseif label_snapshot
-            [HIGH_RES_SPECTRA_COLORS[s.nx1] for s in series]
-        else
-            series_colors(length(series))
-        end
-        curves = magnetic_spectrum_lines!(ax, series, cols; label_snapshot)
-
-        xlims!(ax, kn_limits...)
-        ylims!(ax, mk_limits...)
-        reverse_legend && reverse!(curves)
-        axislegend(ax, curves, [curve.label[] for curve in curves]; legend_style...)
-
-        fit_width!(fig, [ax], COL_W)
-        emit(fig, name; fig_dir, preview_dir)
-    end
-end
-
-if abspath(PROGRAM_FILE) == @__FILE__
-    cfg = parse_cli(); banner(cfg)
-    make_magnetic_spectra(cfg)
 end

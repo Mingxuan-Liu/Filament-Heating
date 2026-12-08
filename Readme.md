@@ -136,6 +136,24 @@ obtained by dividing each shell's energy density by its linear wavenumber width.
 Figure 11 shows a native central slice one cell (3.9 pc) thick, with both emission
 bands displayed on the same logarithmic scale.
 
+## Reproducing the reported measurements
+
+`production/paper_measurements.jl` calculates the volume, mass, and heating
+fractions in gas between 8000 and 30000 K, the Ohmic and viscous contributions,
+and the ratio of injected turbulent power to radiative cooling. For the fiducial
+run, check the input and memory requirements before calculating the report:
+
+```sh
+julia --startup-file=no --project=. production/paper_measurements.jl \
+  --run 1024_eta8e-4 --expected-grid 1024 --preflight-only
+julia --startup-file=no --project=. -t auto production/paper_measurements.jl \
+  --run 1024_eta8e-4 --expected-grid 1024
+```
+
+The results are written under `results/paper_measurements/1024_eta8e-4/`.
+The [production guide](production/README.md#reported-measurements) also explains
+how to regenerate the report directly from a transferred measurement cache.
+
 ## Finding your way through the code
 
 | Files | Purpose |
@@ -145,7 +163,8 @@ bands displayed on the same logarithmic scale.
 | `production/runs.jl` | Select runs and snapshots, and store the measured convergence data. |
 | `production/reduce.jl`, `production/cache_io.jl` | Reduce simulation data and read the resulting HDF5 caches. |
 | `production/*.jl`, `production/apj_style.jl` | Draw the paper figures and set their shared plotting style. |
-| `diagnosis.jl`, `compare_spectrum.jl` | Measure velocity statistics, pressure work, history budgets, and spectra. |
+| `production/paper_measurements.jl`, `production/temperature_energetics_*.jl` | Calculate the phase fractions and energy budgets reported in the paper. |
+| `production/tools/conv_point.jl` | Measure convergence statistics from simulation histories. |
 | `emissivity.jl`, `emission_config.toml`, `tools/` | Calculate synthetic emission and generate its coefficient tables. |
 | `paraview_export.jl`, `visualization/`, `render_steady_state.py` | Export volumes, render images and movies, and build the browser viewer. |
 | `setups/` | Athena++ problem generator, cooling table, and emission-table inputs. |

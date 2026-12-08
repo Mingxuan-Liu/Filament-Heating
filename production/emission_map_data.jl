@@ -1,9 +1,8 @@
-# Stream the native x1-x2 emissivity slice and x3 intensity projections.
+# Read the native x1-x2 emissivity slice.
 # julia --project=. production/emission_map_data.jl RUN OUTPUT.h5 [OUT2_INDEX] [--slice-only --expect-grid=N --expect-time=T --reuse]
 using HDF5, SHA
 isdefined(@__MODULE__, :emissivity) || include(joinpath(@__DIR__, "..", "emissivity.jl"))
 
-const EMISSION_MAP_SOLID_ANGLE = (π / (180 * 3600))^2  # sr per square arcsecond
 _emap_sha(path) = bytes2hex(open(sha256, path))
 
 emission_map_grid(f, path, p) = native_uniform_grid(f, path, p, ("rho", "press"))
@@ -53,89 +52,6 @@ function native_emission_slice(path, p, tables; clamp_below=true)
     end
 end
 
-function emission_block_summary(rho, press, tab, p, column, clamp_below, mid_index, block)
-    e = emissivity(rho, press, tab, p; column, clamp_below)
-    all(x -> isfinite(x) && x >= 0, e) || error("Invalid $column emissivity in block $block")
-    # Copy the plane so the result does not retain the 3-D emissivity buffer.
-    slice = 1 <= mid_index <= size(e, 3) ? e[:,:,mid_index] : nothing
-    return (; slice, projection=dropdims(sum(Float64, e; dims=3); dims=3), cell_sum=sum(e))
-end
-
-"""
-Reduce two primitive fields, one bounded batch of meshblocks at a time. Both
-outputs use linear native-cell emissivities from the same configured tables.
-"""
-function native_emission_maps(path, p, tables; clamp_below=true, batch_blocks=max(8, Threads.nthreads()))
-    batch_blocks > 0 || throw(ArgumentError("batch_blocks must be positive"))
-    h5open(path, "r") do f
-        g = emission_map_grid(f, path, p)
-        # Eight 64³ blocks at one thread, or one per worker through 48 threads.
-        # Both primitive read slabs together are always bounded by 192 MiB.
-        read_budget = clamp(Threads.nthreads(), 8, 48) * 4 * 2^20
-        max_blocks = read_budget ÷ (2*sizeof(Float64)*prod(g.mb))
-        max_blocks >= 1 || error("One meshblock exceeds the primitive read budget")
-        batch = min(batch_blocks, max_blocks, g.nb)
-        dims = g.nx[1:2]
-        slices = (halpha=fill(NaN, dims), xray=fill(NaN, dims))
-        projections = (halpha=zeros(dims), xray=zeros(dims))
-        plane = emission_slice_geometry(p, g.nx)
-        mid = plane.slice_index
-        lengths_cm = g.spacing .* p.units.length_cgs
-        dz_cm = lengths_cm[3]
-        luminosities = zeros(2)
-        data = Dict(ds => f[ds] for ds in unique(first.(collect(values(g.fields)))))
-        try
-            function read_batch(field, ids)
-                ds, j = g.fields[field]
-                return data[ds][:,:,:,ids,j]
-            end
-            for first_block in 1:batch:g.nb
-                ids = first_block:min(first_block+batch-1,g.nb)
-                rho = read_batch("rho", ids)
-                press = read_batch("press", ids)
-                all(x -> isfinite(x) && x > 0, rho) &&
-                    all(x -> isfinite(x) && x > 0, press) || error("Invalid density or pressure in blocks $ids")
-                function summarize(local_b)
-                    b = ids[local_b]
-                    mid_index = mid - g.loc[3,b]*g.mb[3]
-                    rb, pb = view(rho,:,:,:,local_b), view(press,:,:,:,local_b)
-                    return (halpha=emission_block_summary(rb, pb, tables.halpha, p, "gamma_total", clamp_below, mid_index, b),
-                            xray=emission_block_summary(rb, pb, tables.xray, p, "Lambda_band", clamp_below, mid_index, b))
-                end
-                # Parallel work reads only in-memory slices. Neighboring blocks
-                # along x3 can share one sky tile, so merge in Athena file order.
-                workers = min(Threads.nthreads(), length(ids))
-                summaries = workers == 1 ? map(summarize, eachindex(ids)) :
-                            tmap(summarize, eachindex(ids); ntasks=workers)
-                for (b, summary) in zip(ids, summaries)
-                    i0, j0 = g.loc[1,b]*g.mb[1], g.loc[2,b]*g.mb[2]
-                    xy = (i0+1:i0+g.mb[1], j0+1:j0+g.mb[2])
-                    for (n, key) in enumerate((:halpha, :xray))
-                        band = summary[key]
-                        if !isnothing(band.slice)
-                            view(slices[key],xy...) .= band.slice
-                        end
-                        view(projections[key], xy...) .+= band.projection
-                        luminosities[n] += band.cell_sum * prod(lengths_cm)
-                    end
-                end
-            end
-        finally
-            foreach(close, values(data))
-        end
-        all(all(isfinite, s) for s in slices) || error("Incomplete native midplane")
-        area_cm2 = lengths_cm[1]*lengths_cm[2]
-        for (n, map) in enumerate(projections)
-            map .*= dz_cm * EMISSION_MAP_SOLID_ANGLE / (4π)
-            inferred = sum(map) * (4π / EMISSION_MAP_SOLID_ANGLE) * area_cm2
-            isapprox(inferred, luminosities[n]; rtol=2e-11) || error("Projection luminosity closure failed")
-        end
-        return (; slices, projections, luminosities, plane..., nx=g.nx, level=g.level,
-                dz_cm, pixel_area_cm2=area_cm2, batch)
-    end
-end
-
-"""Check the *loaded* emission tables against the labels used for these maps."""
 function validate_emission_map_tables(cfg, tables)
     ha, xr = tables.halpha, tables.xray
     tables.prescription == "schure_fi" && get(ha.meta,"PRESCRIPTION","") == "schure_fi" ||
@@ -152,7 +68,7 @@ end
 # Hash the linear, native Float64 values in Julia x1,x2 order.
 _emap_plane_hash(field) = bytes2hex(sha256(reinterpret(UInt8, vec(field))))
 
-function validate_emission_cache(output, expected, plane; slice_only)
+function validate_emission_cache(output, expected, plane)
     h5open(output, "r") do f
         for (key, value) in expected
             haskey(HDF5.attributes(f), key) && read_attribute(f, key) == value ||
@@ -160,24 +76,20 @@ function validate_emission_cache(output, expected, plane; slice_only)
         end
         read(f, "x_kpc") == plane.x_kpc && read(f, "y_kpc") == plane.y_kpc ||
             error("Stale map coordinates in $output")
-        groups = slice_only ? ("slice",) : ("slice", "projection")
-        for group in groups, band in ("halpha", "xray")
+        for band in ("halpha", "xray")
+            group = "slice"
             field = read(f, "$group/$band")
             eltype(field) == Float64 && size(field) == (length(plane.x_kpc), length(plane.y_kpc)) &&
                 all(v -> isfinite(v) && v >= 0, field) &&
                 _emap_plane_hash(field) == read_attribute(f, "$(band)_$(group)_sha256") ||
                 error("Invalid cached $group/$band in $output")
-            if group == "projection"
-                inferred = sum(field) * (4π / EMISSION_MAP_SOLID_ANGLE) * expected["pixel_area_cm2"]
-                isapprox(inferred, read_attribute(f, band*"_luminosity_erg_s"); rtol=2e-11) ||
-                    error("Cached $band projection fails luminosity closure")
-            end
         end
     end
 end
 
 function write_emission_map_cache(run::AbstractString, output::AbstractString; index=nothing,
-                                  slice_only=false, expected_grid=nothing, expected_time=nothing, reuse=false)
+                                  slice_only=true, expected_grid=nothing, expected_time=nothing, reuse=false)
+    slice_only || error("Only the native emissivity slice is supported")
     endswith(output,".h5") || error("Expected a derived .h5 cache path")
     ispath(output) && !reuse && error("Cache already exists: $output. Select a new output path.")
     job = resolve_job_dir(run)
@@ -215,7 +127,7 @@ function write_emission_map_cache(run::AbstractString, output::AbstractString; i
         error("Expected a native $(expected_grid)^3 grid, found $(grid.nx) in $path")
     plane = emission_slice_geometry(p, grid.nx)
     attr = Dict{String,Any}(
-        "schema_version"=>(slice_only ? 2 : 1), "run"=>run, "snapshot_file"=>file, "snapshot_path"=>path,
+        "schema_version"=>2, "run"=>run, "snapshot_file"=>file, "snapshot_path"=>path,
         "snapshot_index"=>parse(Int,split(file,'.')[end-1]), "snapshot_bytes"=>stamp.size,
         "snapshot_mtime"=>stamp.mtime, "time_code"=>times[i], "time_eddy"=>times[i]/eddy_turnover_time(p),
         "nx"=>collect(grid.nx), "level"=>grid.level, "spacing_kpc"=>collect(plane.spacing_kpc),
@@ -232,37 +144,21 @@ function write_emission_map_cache(run::AbstractString, output::AbstractString; i
         "reducer_sha256"=>hashes[@__FILE__], "emissivity_kernel_sha256"=>hashes[kernel],
         "parameters_sha256"=>hashes[joinpath(repo,"parameters.jl")],
         "reader_sha256"=>hashes[joinpath(repo,"file_reader.jl")])
-    if slice_only
-        attr["product"] = "slice"
-        attr["estimator"] = "Intrinsic native-cell volume emissivity at the x3 midplane"
-    else
-        dx, dy, dz = plane.spacing_kpc .* (p.units.length_cgs / p.units.length_kpc)
-        merge!(attr, Dict(
-            "estimator"=>"Native-cell optically thin intensity at z=0: sum(epsilon * dz_cm) * sr_per_arcsec2 / (4*pi); no beam, absorption or masks",
-            "projection_units"=>"erg s^-1 cm^-2 arcsec^-2", "redshift"=>0.0,
-            "solid_angle_sr_per_arcsec2"=>EMISSION_MAP_SOLID_ANGLE, "dz_cm"=>dz, "pixel_area_cm2"=>dx*dy))
-    end
+    attr["product"] = "slice"
+    attr["estimator"] = "Intrinsic native-cell volume emissivity at the x3 midplane"
     if reuse && isfile(output)
-        validate_emission_cache(output, attr, plane; slice_only)
+        validate_emission_cache(output, attr, plane)
         @info "Reusing validated native emission cache" run file output
         return abspath(output)
     end
     @info "Reducing intrinsic emission" run file time_code=times[i] slice_only
-    maps = slice_only ? native_emission_slice(path, p, tables) : native_emission_maps(path, p, tables)
+    maps = native_emission_slice(path, p, tables)
     (filesize(path),mtime(path)) == (stamp.size,stamp.mtime) || error("Source changed during reduction")
     for (file,hash) in hashes
         _emap_sha(file) == hash || error("Input or reducer changed during reduction: $file")
     end
     for key in keys(maps.slices)
         attr[string(key,"_slice_sha256")] = _emap_plane_hash(maps.slices[key])
-        slice_only || (attr[string(key,"_projection_sha256")] = _emap_plane_hash(maps.projections[key]))
-    end
-    if !slice_only
-        isapprox(attr["dz_cm"], maps.dz_cm) && isapprox(attr["pixel_area_cm2"], maps.pixel_area_cm2) ||
-            error("Projection geometry disagrees with the native grid")
-        merge!(attr, Dict(
-            "batch_blocks"=>maps.batch,
-            "halpha_luminosity_erg_s"=>maps.luminosities[1], "xray_luminosity_erg_s"=>maps.luminosities[2]))
     end
     mkpath(dirname(abspath(output)))
     tmp, io = mktemp(dirname(abspath(output))); close(io)
@@ -272,7 +168,6 @@ function write_emission_map_cache(run::AbstractString, output::AbstractString; i
             f["x_kpc"] = maps.x_kpc; f["y_kpc"] = maps.y_kpc
             for key in (:halpha, :xray)
                 f["slice/$key"] = maps.slices[key]
-                slice_only || (f["projection/$key"] = maps.projections[key])
             end
         end
         mv(tmp, output)
@@ -295,5 +190,5 @@ if abspath(PROGRAM_FILE) == @__FILE__
     time_code = isempty(time_args) ? nothing : parse(Float64,split(only(time_args),'=';limit=2)[2])
     index = length(positional)==3 ? parse(Int,positional[3]) : nothing
     println(write_emission_map_cache(positional[1], positional[2]; index, expected_grid=grid, expected_time=time_code,
-            slice_only="--slice-only" in options, reuse="--reuse" in options))
+            slice_only=true, reuse="--reuse" in options))
 end

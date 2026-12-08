@@ -101,32 +101,10 @@ function fresh_highres_spectrum(run, campaign)
     return path
 end
 
-function render_highres_pair(campaign)
-    estimator = magnetic_estimator_hash()
-    paths = map(HIGHRES_RUNS) do run
-        target = single_spectrum_target(run)
-        path = joinpath(campaign, "$run.h5")
-        validate_magnetic_cache(path, run, target, highres_native_path(run,target.index), estimator)
-        if haskey(ENV, "SLURM_JOB_ID")
-            h5open(path, "r") do f
-                read_attribute(f, "slurm_job_id") == ENV["SLURM_JOB_ID"] ||
-                    error("Fresh spectrum belongs to a different Slurm job: $path")
-            end
-        end
-        return path
-    end
-    for (run, path) in zip(HIGHRES_RUNS, paths)
-        make_single_magnetic_spectrum(run, single_spectrum_target(run).index; native_cache=path)
-    end
-    return make_highres_magnetic_comparison(paths...)
-end
-
 if abspath(PROGRAM_FILE) == @__FILE__
     if length(ARGS) == 3 && ARGS[1] == "--fresh"
         println("Fresh shell energies: ", fresh_highres_spectrum(ARGS[2], ARGS[3]))
-    elseif length(ARGS) == 2 && ARGS[1] == "--render-pair"
-        println("Comparison: ", render_highres_pair(ARGS[2]))
     else
-        error("Use --fresh RUN CAMPAIGN_DIR or --render-pair CAMPAIGN_DIR")
+        error("Use --fresh RUN CACHE_DIRECTORY")
     end
 end

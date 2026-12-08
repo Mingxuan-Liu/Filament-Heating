@@ -72,7 +72,7 @@ const NE_NH_PER_NTOT2 = MU^2 / (MU_E * MU_H)   # ≈ 0.2267  (n_e n_H / n_tot²;
 Volumetric radiative cooling rate ``ε = n_e n_H Λ`` matching the Athena++ Townsend solver
 (`src/cooling/cooling.hpp`). `n_tot_cgs` is the TOTAL number density; for the fixed
 fully-ionized composition `n_e n_H = `[`NE_NH_PER_NTOT2`](@ref)`· n_tot²` (≈ 4.41× smaller
-than `n_tot² Λ`). Single source of truth for the cooling rate; broadcast over arrays as
+than `n_tot² Λ`). Broadcast over arrays as
 `cooling_rate_cgs.(n_cgs, Lambda)`.
 """
 @inline cooling_rate_cgs(n_tot_cgs, Lambda) = NE_NH_PER_NTOT2 * n_tot_cgs^2 * Lambda
@@ -83,7 +83,7 @@ than `n_tot² Λ`). Single source of truth for the cooling rate; broadcast over 
 Radiative cooling time ``t_cool = n_tot k_B T / [(γ−1) n_e n_H Λ]``: thermal-energy density
 of an ideal gas over the cooling rate [`cooling_rate_cgs`](@ref). The default γ = 5/3 gives
 the monatomic ``(3/2) n_tot k_B T / (n_e n_H Λ)``. Pass `gamma = params.gamma` to follow a
-run's actual adiabatic index. Single source of truth for the cooling time; broadcast as
+run's actual adiabatic index. Broadcast over arrays as
 `cooling_time_cgs.(n_cgs, T_cgs, Lambda)`.
 """
 @inline cooling_time_cgs(n_tot_cgs, T_cgs, Lambda; gamma = 5.0 / 3.0) =
@@ -319,20 +319,16 @@ struct SimulationParameters
         # Alfvén speed: v_A = B / sqrt(ρ)
         vA0 = B0 / sqrt(rho0)
         
-        # Compute dimensionless numbers
-        # Note: The following estimates are nominal values using global domain size. This is not a bad
-        # approximation because the largest driving mode n_low = 1 exactly corresponds to the box size.
-        # The Reynolds numbers are calculated using the sound speed as a proxy for the characteristic
-        # velocity, and therefore only applies if the turbulence is transonic.
+        # Nominal transport numbers use the box size and initial Alfvén/sound speeds.
 
         # Lundquist number: S = v_A * L / η
-        S_Lundquist = vA0 * Lx1 / eta_ohm  # Nominal Lundquist number using global domain size
+        S_Lundquist = vA0 * Lx1 / eta_ohm
         
         # Magnetic Reynolds number: Rm = c_s * L / η
-        Rm = cs0 * Lx1 / eta_ohm  # Nominal magnetic Reynolds number using global domain size and sound speed
+        Rm = cs0 * Lx1 / eta_ohm
         
         # Reynolds number: Re = c_s * L / ν
-        Re = cs0 * Lx1 / nu_iso  # Nominal acoustic Reynolds number using global domain size and sound speed
+        Re = cs0 * Lx1 / nu_iso
         
         # Magnetic Prandtl number: Pm = ν / η
         Pm = nu_iso / eta_ohm
@@ -464,8 +460,7 @@ function print_summary(io::IO, p::SimulationParameters; cool_table=nothing)
     t_eddy = eddy_turnover_time(p)
     println(io, "  t_eddy   (L/2·v_rms): ", round(t_eddy, sigdigits=4), " [code] = ",
             round(t_eddy * units.time_myr, sigdigits=4), " Myr")
-    # Radiative cooling time at (T₀, n₀) and its ratio to t_eddy — printed only when
-    # a cooling table is supplied (diagnosis.jl page 1 passes the loaded table).
+    # Radiative cooling time at the initial density and temperature.
     if cool_table !== nothing
         t_cool = cooling_time(p, cool_table)
         println(io, "  t_cool   (T₀, n₀):    ", round(t_cool, sigdigits=4), " [code] = ",
@@ -583,29 +578,12 @@ end
                  T_cgs::Float64 = params.temp0_cgs, n_cgs::Float64 = params.n0_cgs)
     cooling_time(params::SimulationParameters, cool_path::AbstractString; kwargs...)
 
-Reference radiative cooling time at the initial equilibrium state, in **code units**:
+Radiative cooling time in code units, evaluated at `T_cgs` and total number
+density `n_cgs`. The defaults are the initial equilibrium state.
 
-    t_cool = e_th / (n_e n_H Λ(T)),   e_th = n_tot k_B T / (γ − 1)
-           = n_tot k_B T / [(γ − 1) n_e n_H Λ(T)]
-
-i.e. the per-volume thermal energy of an ideal gas divided by the volumetric radiative
-cooling rate n_e n_H Λ — the convention the Athena++ Townsend solver applies (see
-`cooling_rate_cgs`), NOT n_tot²Λ. This matches the cell-by-cell definition in `avg_tcool`
-(field_deriver.jl) and the normalisation `tcool0` in evolution.jl.
-
-Λ(T) [erg cm³ s⁻¹] is read from the cooling table via `interp_cool_table`.  Only
-Λ enters (no heating term), so this is the *radiative* cooling time; the uniform
-volume heating that balances cooling at T₀ would make the *net* time diverge.
-
-Pass a `cool_table` Dict (from `read_cool_table`) to reuse an already-loaded table,
-or a file path String to read `icm_ppl_cooling.txt` on the spot.
-
-# Arguments
-- `T_cgs`: evaluation temperature [K]       (default: initial T₀ = `params.temp0_cgs`).
-- `n_cgs`: evaluation number density [cm⁻³] (default: initial n₀ = `params.n0_cgs`).
-
-# Returns
-- `t_cool`: cooling time in code units (cgs seconds ÷ `params.units.time_cgs`).
+The thermal energy density is divided by `n_e n_H Λ(T)` using the fixed
+composition in `cooling_rate_cgs`. Uniform heating is excluded from this
+radiative cooling time. Supply a loaded table or its file path.
 """
 function cooling_time(params::SimulationParameters, cool_table::Dict;
                       T_cgs::Float64 = params.temp0_cgs, n_cgs::Float64 = params.n0_cgs)

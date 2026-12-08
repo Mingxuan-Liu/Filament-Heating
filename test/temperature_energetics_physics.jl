@@ -17,7 +17,7 @@ function independent_lambda(T,temps,lambdas)
 end
 
 @testset "F: table, source, and physical normalization" begin
-    for run in TE_RUNS
+    for run in ("128_eta5e-3", "256_eta5e-3_kappa0")
         p=run_params(run);ct=cool_table_for(run);hp=heat_params(run);tt=ct["T"];ll=ct["Lambda"]
         queries=vcat(tt,sqrt.(tt[1:end-1].*tt[2:end]),
             [99.0,100.0,1e4*(1-1e-8),1e4,1e4*(1+1e-8),1.5591e7*(1-1e-8),1.5591e7,1.5591e7*(1+1e-8),last(tt),last(tt)*2])
@@ -86,7 +86,7 @@ end
 
 if "--data" in ARGS
     @testset "H: real-state independent kernels and history" begin
-        for run in TE_RUNS
+        for run in ("128_eta5e-3", "256_eta5e-3_kappa0")
             p,data=independent_saved_sample(run);ct=cool_table_for(run);hp=heat_params(run);u=p.units
             T=data["press"]./data["rho"].*u.temp_cgs;rho=data["rho"].*u.rho_cgs
             O=data["ohmic_heating"].*(u.pres_cgs/u.time_cgs);N=data["viscous_heating"].*(u.pres_cgs/u.time_cgs)

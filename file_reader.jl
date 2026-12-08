@@ -11,15 +11,9 @@ end
 """
     _athdf_level(file, filename) -> Int
 
-The single refinement level every MeshBlock in an open `.athdf` sits on.
-
-`0` for an ordinary single-level run; `1` for a run restarted with
-`<mesh>/refinement = adaptive` + `numlevel = 2`, where Athena++'s AMR splits EVERY
-MeshBlock exactly once and the mesh stays uniform at the finer level. A genuinely
-mixed-level (SMR/AMR) mesh has no single answer and is an error here.
-
-`Levels`/`MaxLevel` are optional: Athena++ always writes them, but the synthetic files
-in `test/test_reader.jl` do not, so their absence means "single level".
+Return the uniform MeshBlock refinement level, rejecting mixed-level meshes.
+Level 0 is the root grid; level 1 doubles the resolution along each axis.
+Files without `Levels` or `MaxLevel` metadata are treated as level 0.
 """
 function _athdf_level(file, filename::AbstractString)
     levels = haskey(file, "Levels") ? Int.(read(file, "Levels")) : Int[]
@@ -462,13 +456,9 @@ Scan `job_dir` for `.athdf` files and return a sorted vector of named tuples
 `(file, index, t_code, t_eddy)`.
 
 The snapshot index is extracted from the filename pattern `*.out2.NNNNN.athdf`;
-the time is read from each file's `Time` header attribute (a cheap
-attribute-only open). Do NOT reconstruct it as `index * athdf_dt`: runs seeded
-from a parent's restart file continue the parent's file numbering, and the
-output `dt` may differ between parent and child, so the index carries no time
-information. Times are normalised by the eddy turnover time from
-`eddy_turnover_time` (parameters.jl), whose default measured rms speed is the
-single source of truth — no Mach number is passed in.
+the time is read from the `Time` header attribute. Restarted runs can retain
+their parent's numbering while changing output cadence, so the index cannot
+determine the time. Times are normalized by `eddy_turnover_time(params)`.
 """
 function probe_snapshots(job_dir::String, params)
     t_et = eddy_turnover_time(params)        # Eddy turnover time [code units]
@@ -556,7 +546,7 @@ end
     load_snapshots(job_dir::String, selected_snaps)
 
 Read HDF5 files for each selected snapshot and return a vector of NamedTuples
-`(t_eddy, data)` ready for `plot_evolution`.
+`(t_eddy, data)` in the requested snapshot order.
 
 # Arguments
 - `job_dir`: Path to the simulation output directory.
@@ -835,12 +825,8 @@ function read_hst(job_dir::String)
     return DataFrame(data, col_names; makeunique = true)
 end
 
-# Names of the four explicit-dissipation history columns enrolled by `resistive_TI.cpp`
-# (`hst_dissipation`).  Each is ALREADY divided by the OU injection rate Ėinj =
-# `<problem>/dedt` inside the pgen and then summed over MeshBlocks/MPI ranks, so the number
-# in the file is the box (or Hα-window) explicit dissipation as a dimensionless FRACTION of
-# the injected power — do NOT divide by `dedt` again, and do NOT normalise by the domain
-# volume the way `"Mean Ms"` (a volume integral) has to be.
+# The pgen saves these domain/window heating powers already normalized by the
+# injected power. Do not divide by the injection rate or box volume again.
 const HST_DISS_COLUMNS = (ohm_tot  = "Qohm/Einj",
                           ohm_win  = "Qohm/Einj Ha",
                           visc_tot = "Qvis/Einj",
@@ -981,20 +967,10 @@ end
     interp_cool_table(T_arr::Vector{Float64}, Q_arr::Vector{Float64}, T_query::Real) -> Float64
     interp_cool_table(table::Dict, T_query::Real; column::String="Lambda")      -> Float64
 
-Log-log interpolation of a cooling-table quantity at a given temperature.
-Cooling functions are approximately piecewise power laws, so log–log interpolation
-is the natural choice and preserves positivity.
-
-Two forms:
-- **3-arg (concrete columns)** — type-stable and allocation-free; call this inside
-  hot per-cell loops after hoisting `table["T"]` / `table[column]` out of the loop.
-- **Dict wrapper** — convenient for scalar/occasional use; it asserts the two
-  columns are `Vector{Float64}` and delegates to the 3-arg method (so it, too, is
-  type-stable). Do NOT call the Dict form 10⁹× inside a 1024³ loop — each call
-  re-hashes the string keys and routes through the keyword machinery; that was the
-  source of the multi-hour runtime / ~10¹⁰-allocation storm at 1024³.
-
-`table` is the Dict from `read_cool_table`; `column` is `"Lambda"` or `"Gamma"`.
+Interpolate a cooling-table quantity in log temperature and log rate, clamping
+outside the tabulated range. Pass the two concrete column vectors in per-cell
+loops to avoid repeated dictionary lookup. The dictionary form accepts a table
+from `read_cool_table`; `column` is `"Lambda"` or `"Gamma"`.
 """
 function interp_cool_table(T_arr::Vector{Float64}, Q_arr::Vector{Float64}, T_query::Real)
     n = length(T_arr)
@@ -1020,205 +996,4 @@ end
 function interp_cool_table(table::Dict, T_query::Real; column::String = "Lambda")
     return interp_cool_table(table["T"]::Vector{Float64},
                              table[column]::Vector{Float64}, T_query)
-end
-
-# Cloudy output parsers (for the Hα post-processing pipeline)
-# Cloudy `save ...` files are tab-delimited tables with a single comment header
-# line (begins with '#'); column labels may contain internal spaces (e.g.
-# "H  1 6562.80A"), so the header is split on TABS while numeric data rows are
-# split on whitespace.
-
-"""
-    read_cloudy_save(path) -> (colnames::Vector{String}, data::Matrix{Float64})
-
-Generic reader for any Cloudy `save` table (`.ems`, `.ovr`, `.cool`, ...).
-Returns the column labels (header split on tabs) and the numeric data as a
-`(nrows × ncols)` matrix. Rows with fewer fields than columns, or unparseable
-fields (→ `NaN`), are handled defensively.
-"""
-function read_cloudy_save(path::AbstractString)
-    isfile(path) || error("Cloudy save file not found: $path")
-    raw  = readlines(path)
-    hidx = findfirst(l -> startswith(l, "#"), raw)
-    hidx === nothing && error("No '#' header line in $path")
-
-    header   = lstrip(raw[hidx], ['#', ' '])
-    colnames = String[strip(c) for c in split(header, '\t') if !isempty(strip(c))]
-    ncol     = length(colnames)
-
-    rows = Vector{Float64}[]
-    for l in @view raw[hidx+1:end]
-        s = strip(l)
-        (isempty(s) || startswith(s, "#")) && continue
-        flds = split(s)
-        length(flds) < ncol && continue
-        vals = Vector{Float64}(undef, ncol)
-        @inbounds for j in 1:ncol
-            v = tryparse(Float64, flds[j])
-            vals[j] = v === nothing ? NaN : v
-        end
-        push!(rows, vals)
-    end
-
-    data = isempty(rows) ? Matrix{Float64}(undef, 0, ncol) : permutedims(reduce(hcat, rows))
-    return colnames, data
-end
-
-"""
-    read_cloudy_emissivity(path) -> (depth, lines::Dict, colnames)
-
-Read a `save lines emissivity` file. `depth` is the cumulative depth [cm];
-`lines` maps each line label to its per-zone local emissivity [erg cm⁻³ s⁻¹].
-"""
-function read_cloudy_emissivity(path::AbstractString)
-    cols, data = read_cloudy_save(path)
-    depth = size(data, 1) == 0 ? Float64[] : data[:, 1]
-    lines = Dict{String,Vector{Float64}}()
-    for j in 2:length(cols)
-        lines[cols[j]] = data[:, j]
-    end
-    return (depth = depth, lines = lines, colnames = cols)
-end
-
-"""
-    read_cloudy_overview(path) -> Dict{String,Vector{Float64}}
-
-Read a `save overview` file into a column-name → vector dictionary
-(keys include `"depth"`, `"Te"`, `"hden"`, `"eden"`, ionization fractions, …).
-"""
-function read_cloudy_overview(path::AbstractString)
-    cols, data = read_cloudy_save(path)
-    d = Dict{String,Vector{Float64}}()
-    for j in eachindex(cols)
-        d[cols[j]] = size(data, 1) == 0 ? Float64[] : data[:, j]
-    end
-    return d
-end
-
-"""
-    cloudy_line(em, key) -> Vector{Float64}
-
-Return the per-zone emissivity of the line whose label contains `key`
-(e.g. `"6562.80A"`). `em` is the named tuple from `read_cloudy_emissivity`.
-"""
-function cloudy_line(em, key::AbstractString)
-    for (k, v) in em.lines
-        occursin(key, k) && return v
-    end
-    error("Line matching \"$key\" not found. Available: $(collect(keys(em.lines)))")
-end
-
-"""
-    integrate_profile(depth, q) -> Float64
-
-Path-integrate a per-zone quantity over depth, `∫ q dl = Σ qᵢ (depthᵢ − depthᵢ₋₁)`
-(depth₀ = 0). For a line emissivity this yields the one-sided slab intensity
-`I = ∫ j dl` [erg cm⁻² s⁻¹].
-"""
-function integrate_profile(depth::AbstractVector, q::AbstractVector)
-    I = 0.0; prev = 0.0
-    @inbounds for i in eachindex(depth)
-        I += q[i] * (depth[i] - prev)
-        prev = depth[i]
-    end
-    return I
-end
-
-"""
-    loglog_interp(xs, ys, x) -> Float64
-
-Log–log linear interpolation of `ys(xs)` at `x`, clamped to the endpoint value
-outside `[xs[1], xs[end]]`. `xs` must be sorted ascending and positive.
-"""
-function loglog_interp(xs::AbstractVector, ys::AbstractVector, x::Real)
-    n = length(xs)
-    n >= 2 || error("need ≥2 nodes")
-    x <= xs[1]   && return float(ys[1])
-    x >= xs[end] && return float(ys[end])
-    i = clamp(searchsortedlast(xs, x), 1, n - 1)
-    lx1, lx2 = log10(xs[i]), log10(xs[i+1])
-    ly1, ly2 = log10(ys[i]), log10(ys[i+1])
-    t = (log10(x) - lx1) / (lx2 - lx1)
-    return 10.0^(ly1 + t * (ly2 - ly1))
-end
-
-"""
-    read_cloudy_grid(cloudy_dir; ha_key="6562.80A", exclude=("fiducial",))
-        -> Vector{NamedTuple}
-
-Read every `<stem>.ems` (+ matching `.ovr`) in `cloudy_dir` and reduce each model
-to a row sorted by hydrogen density `n_H`:
-
-  stem, nH [cm⁻³], Te [K], xe (= n_e/n_H), L_slab [cm],
-  jbar_Ha = ⟨j_Hα⟩ = I_Hα / L_slab [erg cm⁻³ s⁻¹]   ← the j_Hα(n_H) lookup value,
-  I_Ha, I_Hb, I_NII, I_SII, I_OI, I_OIII [erg cm⁻² s⁻¹],
-  and the diagnostic ratios NII_Ha, SII_Ha, OI_Ha, OIII_Hb, Ha_Hb.
-
-`exclude` skips stems (default: the fiducial, so the lookup uses only the
-uniform grid; pass `exclude=()` to include it).
-"""
-function read_cloudy_grid(cloudy_dir::AbstractString; ha_key = "6562.80A",
-                          exclude = ("fiducial",))
-    ems = sort(filter(f -> endswith(f, ".ems"), readdir(cloudy_dir)))
-    isempty(ems) && error("No .ems files in $cloudy_dir — run ./run_grid.sh first.")
-
-    models = NamedTuple[]
-    for ef in ems
-        stem = replace(ef, ".ems" => "")
-        any(e -> occursin(e, stem), exclude) && continue
-        ovr = joinpath(cloudy_dir, stem * ".ovr")
-        isfile(ovr) || (@warn "missing $(stem).ovr; skipping"; continue)
-
-        em = read_cloudy_emissivity(joinpath(cloudy_dir, ef))
-        isempty(em.depth) && (@warn "$ef has no data; skipping"; continue)
-        ov = read_cloudy_overview(ovr)
-
-        nH = ov["hden"][1]                       # constant density
-        Te = haskey(ov, "Te") ? ov["Te"][1] : NaN
-        xe = haskey(ov, "eden") ? ov["eden"][1] / nH : NaN
-        Lslab = em.depth[end]
-        I(key) = integrate_profile(em.depth, cloudy_line(em, key))
-
-        I_Ha   = I(ha_key)
-        I_Hb   = I("4861.32A")
-        I_NII  = I("6583.45A")
-        I_SII  = I("6716.44A") + I("6730.82A")
-        I_OI   = I("6300.30A")
-        I_OIII = I("5006.84A")
-
-        # Total radiative cooling of the slab (for the Hα-fraction diagnostic).
-        I_cool = NaN
-        coolp  = joinpath(cloudy_dir, stem * ".cool")
-        if isfile(coolp)
-            ccols, cdata = read_cloudy_save(coolp)
-            cj = findfirst(c -> startswith(c, "Ctot"), ccols)   # "Ctot erg/cm3/s" (not "Adve Ctot")
-            cj !== nothing && size(cdata, 1) > 0 && (I_cool = integrate_profile(cdata[:, 1], cdata[:, cj]))
-        end
-
-        push!(models, (
-            stem = stem, nH = nH, Te = Te, xe = xe, L_slab = Lslab,
-            jbar_Ha = I_Ha / Lslab,
-            I_Ha = I_Ha, I_Hb = I_Hb, I_NII = I_NII, I_SII = I_SII, I_OI = I_OI, I_OIII = I_OIII,
-            I_cool = I_cool, f_Ha = I_Ha / I_cool,
-            NII_Ha = I_NII / I_Ha, SII_Ha = I_SII / I_Ha, OI_Ha = I_OI / I_Ha,
-            OIII_Hb = I_OIII / I_Hb, Ha_Hb = I_Ha / I_Hb,
-        ))
-    end
-    isempty(models) && error("No usable models parsed from $cloudy_dir.")
-    sort!(models, by = m -> m.nH)
-    return models
-end
-
-"""
-    jHalpha_lookup(models) -> Function
-
-Build the `n_H → ⟨j_Hα⟩` lookup (log–log interpolation, clamped at the grid
-ends) from the rows returned by [`read_cloudy_grid`](@ref).
-"""
-function jHalpha_lookup(models)
-    nHs   = [m.nH for m in models]
-    jbars = [m.jbar_Ha for m in models]
-    perm  = sortperm(nHs)
-    nHs, jbars = nHs[perm], jbars[perm]
-    return nH -> loglog_interp(nHs, jbars, nH)
 end
