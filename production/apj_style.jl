@@ -44,7 +44,11 @@ const LW_MARKER_STROKE = 0.8  # Open-marker outline.
 const ROW_GAP  = 4.0;  const COL_GAP  = 6.0
 
 # Legend position is normalized to the available axis space.
-const SPECTRA_LEGEND_STYLE = (position = (0.80, 0.0), nbanks = 1)
+const SPECTRA_LEGEND_STYLE = (position = (0.55, 0.0), nbanks = 1)
+const RESOLUTION_SPECTRA_LEGEND_STYLE = merge(SPECTRA_LEGEND_STYLE, (position = (0.055, 0.0),))
+const HIGH_RES_SPECTRA_KN = (0.92, 1800.0)
+const SPECTRA_TAIL_BOUNDARY_STYLE = (color=:gray55, linewidth=0.65, linestyle=:dash)
+const SPECTRA_TAIL_MARKER_STYLE = (markersize=2.6,)
 const MARKER_SZ = 6.0                      # convergence markers
 
 # Shared channel colors.
@@ -61,7 +65,25 @@ const C_BAND    = (:black, 0.15)  # Dispersion shading.
 const C_COLD    = OI.blue             # cold-phase peak of the T-PDF
 const C_HOT     = OI.vermilion        # hot-phase peak of the T-PDF
 
-const C_HALPHA  = (OI.purple, 0.13)
+const C_HALPHA  = "#EFD0E1"
+const C_HALPHA_LABEL = "#8A2E62"
+
+const CONV_SLOT = :double
+const CONV_LAYOUT = (
+    single = (width = COL_W,  aspect = 0.62, header = :short,  decor_w = 52.0),
+    double = (width = TEXT_W, aspect = 0.45, header = :header, decor_w = 78.0),
+)
+const CONV_FRACTION_STYLE = (
+    limits = (0.0, 1.0),
+    ticks = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0],
+    minor_ticks = [0.1, 0.3, 0.5, 0.7, 0.9],
+    top_gap = ROW_GAP + 8.0,
+    label_position = (0.04, 0.08),
+    label_align = (:left, :bottom),
+)
+const CONV_FRACTION_FULL_STYLE = CONV_FRACTION_STYLE
+
+
 
 # Line styles distinguish categories; ordered series use color.
 const LS_DATA    = :solid
@@ -102,6 +124,17 @@ end
 const C_DENSITY_BG = :black
 const DENSITY_AXIS_STYLE = (backgroundcolor=C_DENSITY_BG,
     xtickcolor=:white, ytickcolor=:white, xminortickcolor=:white, yminortickcolor=:white)
+const EMISSION_MAP_STYLE = (
+    slice_padding = (6, 15, 6, 6),  # Leave room for the upper-limit labels at the right edge.
+    slice_limits = (1e-28, 1e-25),  # erg s⁻¹ cm⁻³, fixed for both bands and all snapshots
+    slice_halpha = cgrad(["#000000","#32163E","#671C56","#A12160","#D02650",
+                          "#ED4B41","#FB865E","#FFC39A","#FFE5CA"]),
+    slice_xray = cgrad(["#000000","#07132C","#0A2D61","#0855A3","#0E82D9",
+                        "#31AEFB","#68D3FF","#9DE6FF","#CEF3FF"]),
+    sb_halpha = cgrad(["#000000","#2C1833","#6B397D","#AA66C2","#E8A6FD","#FBECFF"]),
+    sb_xray = cgrad(["#000000","#022237","#01527E","#0888CC","#87C4FE","#E8F2FE"]),
+    sb_quantiles = (0.40, 0.998),
+)
 const C_DENSITY_MEAN = :white
 const C_DENSITY_CONTOUR = OI.skyblue
 const C_DENSITY_REF = "#A0A0A0"
@@ -123,6 +156,9 @@ function resolution_style(N::Integer)
 end
 
 # White marker centers distinguish restart runs over lines and error bars.
+const HIGH_RES_SPECTRA_COLORS = Dict(512 => resolution_style(512).color,
+                                     1024 => only(series_colors(1)), 2048 => OI.vermilion)
+
 conv_marker_style(color, restarted::Bool) =
     (color = restarted ? :white : color, strokecolor = color,
      strokewidth = restarted ? LW_MARKER_STROKE : 0.0)
@@ -166,16 +202,16 @@ const LIMITS = (T       = (6.0e-3, 6.0e1),  # T/T0; physical limits are converte
                 heating_joint = pad_decades(-28, -22),  # cgs rates on both correlation axes.
                 pratio  = pad_decades(-4,  2),  # Cell heating/cooling ratio distribution.
                                                  # Cell distributions retain wider tails than their conditional means.
-                kn      = (1.15, 4.5e2),  # kL/(2π) for the 512³ spectra suite.
+                kn      = (0.92, 450.0),  # kL/(2π) for the 512³ spectra suite.
                                                  # The wavenumber range covers the 512³ suite.
                 Ek      = pad_decades(-1,  1),   # k^5/3 E(k)  2.3e-1 … 1.9e1
-                Mk      = pad_decades(-2,  1),   # k^5/3 M(k)  1.5e-2 … 3.5e0
+                Mk      = (10.0^-3.15, 10.0^0.12), # Compensated magnetic energy per unit wavenumber.
                 eta     = (10.0^-4.35, 10.0^-1.6),
                 eta_n   = pad_decades(-5, -2),  # Resistivity for the numerical-dissipation figure.
                 res     = (9.0e1, 1.45e3),  # Linear mesh resolution.
                 diss_eq = (0.15, 1.5),  # Q_total / injection power.
                 diss_conv = (10.0^-2.35, 10.0^0.35),
-                diss    = (10.0^-2.6, 10.0^0.35),
+                diss    = pad_decades(-1, 0),
                                                  # Shared injection-normalized dissipation range for convergence and history plots.
                 Ms_V    = (0.0, 20.0),  # Volume-weighted sonic Mach number.
                 cool_net = (-2.4, 2.4),  # Signed net thermal-source power / injection power.
@@ -196,21 +232,24 @@ const LBL = (
     ohm    = L"\eta J^2",
     visc   = L"\Phi_{\mathrm{visc}}",
     tot    = L"\eta J^2 + \Phi_{\mathrm{visc}}",
+    q_eta  = L"q_\eta",
+    q_nu   = L"q_\nu",
+    q_tot  = L"q_\eta + q_\nu",
     cool   = L"n_e n_{\mathrm{H}} \Lambda",
     heat_u = L"\Gamma_{\mathrm{unif}}",
-    rateV  = L"\langle Q \rangle_V\;[\mathrm{erg\,cm^{-3}\,s^{-1}}]",
-    rateM  = L"\langle Q \rangle_M\;[\mathrm{erg\,cm^{-3}\,s^{-1}}]",
-    fracV  = L"\langle Q / (n_e n_{\mathrm{H}} \Lambda) \rangle_V",
-    fracM  = L"\langle Q / (n_e n_{\mathrm{H}} \Lambda) \rangle_M",
+    rateV  = L"\langle q \rangle_V\;[\mathrm{erg\,cm^{-3}\,s^{-1}}]",
+    rateM  = L"\langle q \rangle_M\;[\mathrm{erg\,cm^{-3}\,s^{-1}}]",
+    fracV  = L"\langle q / (n_e n_{\mathrm{H}} \Lambda) \rangle_V",
+    fracM  = L"\langle q / (n_e n_{\mathrm{H}} \Lambda) \rangle_M",
     Qc     = L"Q_{\mathrm{c}} \equiv n_e n_{\mathrm{H}} \Lambda",
     rateunit = L"\langle Q \rangle\ \mathrm{in}\ \mathrm{erg\,cm^{-3}\,s^{-1}}",
     ratio  = L"Q / (n_e n_{\mathrm{H}} \Lambda)",
-    ratioT = L"(\eta J^2 + \Phi_{\mathrm{visc}}) / (n_e n_{\mathrm{H}} \Lambda)",
+    ratioT = L"(q_\eta + q_\nu) / (n_e n_{\mathrm{H}} \Lambda)",
     ohmR   = L"\eta J^2 / (n_e n_{\mathrm{H}} \Lambda)",
     viscR  = L"\Phi_{\mathrm{visc}} / (n_e n_{\mathrm{H}} \Lambda)",
     heatcgs = L"[\mathrm{erg\,cm^{-3}\,s^{-1}}]",
-    ohm_cgs = L"\eta J^2\;[\mathrm{erg\,cm^{-3}\,s^{-1}}]",
-    visc_cgs = L"\Phi_{\mathrm{visc}}\;[\mathrm{erg\,cm^{-3}\,s^{-1}}]",
+    ohm_cgs = L"q_\eta\;[\mathrm{erg\,cm^{-3}\,s^{-1}}]",
+    visc_cgs = L"q_\nu\;[\mathrm{erg\,cm^{-3}\,s^{-1}}]",
     cool_cgs = L"n_e n_{\mathrm{H}} \Lambda\;[\mathrm{erg\,cm^{-3}\,s^{-1}}]",
     Lam_eq  = L"\Lambda_{\mathrm{eq}}(P_0) \propto (T/T_0)^2",
     Peq     = L"P / P_0",
@@ -238,6 +277,7 @@ const LBL = (
     dissO  = L"Q_{\eta} / \dot{E}_{\mathrm{inj}}",
     dissV  = L"Q_{\nu} / \dot{E}_{\mathrm{inj}}",
     dissT  = L"Q_{\mathrm{tot}} / \dot{E}_{\mathrm{inj}}",
+    chi_ha  = L"\chi_{\mathrm{H}\alpha}",
     time     = L"t / t_{\mathrm{eddy}}",
     Ms_V     = L"\langle \mathcal{M}_s \rangle_V",
     # Edot_cool is the signed net thermal-source power, including applied heating.
@@ -280,7 +320,7 @@ const ENERGETICS_STYLE = (
     reference = (color = C_REF, linestyle = LS_REF, linewidth = LW_REF),
     window = C_HALPHA,
     halpha_label_y = 0.965,
-    halpha_label = (align = (:center, :top), color = OI.purple),
+    halpha_label = (align = (:center, :top), color = C_HALPHA_LABEL),
     power_legend = ENERGETICS_PANEL_LEGEND,
     ratio_legend = ENERGETICS_PANEL_LEGEND,
     # Only the top panel divides bin-integrated power by temperature-bin dex width.
@@ -548,17 +588,17 @@ function save_apj(fig, name::AbstractString; dir = FIG_DIR)
 end
 
 """Save a raster preview for visual inspection."""
-function preview_png(fig, name::AbstractString; dpi::Real = 200)
-    mkpath(PREVIEW_DIR)
-    path = joinpath(PREVIEW_DIR, endswith(name, ".png") ? name : name * ".png")
+function preview_png(fig, name::AbstractString; dpi::Real = 200, dir = PREVIEW_DIR)
+    mkpath(dir)
+    path = joinpath(dir, endswith(name, ".png") ? name : name * ".png")
     save(path, fig; px_per_unit = dpi / 72)
     return path
 end
 
 """Save the PDF and inspection PNG under a common product name."""
-function emit(fig, name::AbstractString)
-    p = save_apj(fig, name)
-    preview_png(fig, name)
+function emit(fig, name::AbstractString; fig_dir=FIG_DIR, preview_dir=PREVIEW_DIR)
+    p = save_apj(fig, name; dir=fig_dir)
+    preview_png(fig, name; dir=preview_dir)
     return p
 end
 

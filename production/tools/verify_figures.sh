@@ -26,9 +26,8 @@ heating_cooling_mass:single
 dissipation_convergence:double
 numerical_dissipation:single
 cooling_equilibria:single
-magnetic_spectra:single
-phase_diagrams:single
-heating_correlation:single
+magnetic_spectra_combined:single
+emissivity_midplane:single
 survey_history:single
 "
 
@@ -37,7 +36,7 @@ FIGURES="$ALL_FIGURES"
 if [[ -n ${APJ_VERIFY_FIGURES:-} ]]; then
   FIGURES=""
   for want in $APJ_VERIFY_FIGURES; do
-    for entry in $ALL_FIGURES; do
+    for entry in $ALL_FIGURES magnetic_spectra:single phase_diagrams:single heating_correlation:single; do
       [[ ${entry%%:*} == "$want" ]] && FIGURES="$FIGURES $entry"
     done
   done

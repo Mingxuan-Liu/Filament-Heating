@@ -361,7 +361,7 @@ function _data_grid(run_name::AbstractString, params, snaps)
 end
 
 """Cache the run’s cooling table, full history, input parameters, and snapshot index."""
-function reduce_run_level(run_name::AbstractString, params, snaps)
+function reduce_run_level(run_name::AbstractString, params, snaps; effective_grid = nothing)
     job_dir = resolve_job_dir(run_name)
     hp      = heat_params(run_name)
     cpath   = find_cool_table(job_dir)
@@ -377,6 +377,7 @@ function reduce_run_level(run_name::AbstractString, params, snaps)
         nothing
     end
     diss = hst_dissipation_ratios(hst)
+    gnx, _ = isnothing(effective_grid) ? _data_grid(run_name, params, snaps) : effective_grid
 
     h5open(out, "w") do fid
         a = attrs(fid)
@@ -384,7 +385,6 @@ function reduce_run_level(run_name::AbstractString, params, snaps)
         a["run"] = String(run_name)
         # Record effective HDF5 dimensions. Without a snapshot, history-only reduction
         # falls back to the input deck’s root-grid dimensions.
-        gnx, _ = _data_grid(run_name, params, snaps)
         for (k, v) in (("nx1", gnx[1]), ("nx2", gnx[2]), ("nx3", gnx[3]))
             a[k] = Int(v)
         end
@@ -492,7 +492,40 @@ function reduce_history(run_name::AbstractString; force::Bool = false)
             return out
         end
     end
-    return reduce_run_level(run_name, run_params(run_name), snaps)
+    params = run_params(run_name)
+    return reduce_run_level(run_name, params, snaps;
+                            effective_grid = history_effective_grid(run_name, params))
+end
+
+"""Resolve history-grid metadata from native headers or a validated prior run cache."""
+function history_effective_grid(run_name, params)
+    dir = resolve_job_dir(run_name)
+    raw = any(endswith(".athdf"), readdir(dir)) ? probe_snapshots(dir, params) : NamedTuple[]
+    if !isempty(raw)
+        grid = athdf_grid(joinpath(resolve_job_dir(run_name), last(raw).file))
+        return (grid.nx, grid.level)
+    end
+    path = run_cache_path(run_name)
+    isfile(path) || return ((params.nx1, params.nx2, params.nx3), 0)
+    h5open(path, "r") do f
+        a = attrs(f)
+        get(a, "schema_version", -1) == CACHE_SCHEMA_VERSION &&
+            get(a, "run", "") == run_name || error("History cache identity differs: $path")
+        root = (params.nx1, params.nx2, params.nx3)
+        cached_root = ntuple(i -> Int(a["root_nx$i"]), 3)
+        cached_root == root || error("History cache root grid differs from the input deck: $path")
+        for (key, value) in (("eta_ohm", params.eta_ohm), ("nu_iso", params.nu_iso),
+                             ("Lx1", params.Lx1))
+            a[key] == value || error("History cache $key differs from the input deck: $path")
+        end
+        nx = ntuple(i -> Int(a["nx$i"]), 3)
+        all(i -> nx[i] >= root[i] && nx[i] % root[i] == 0, 1:3) ||
+            error("Invalid effective grid in history cache: $path")
+        factors = nx .÷ root
+        allequal(factors) && ispow2(first(factors)) ||
+            error("History cache does not describe a uniform refinement: $path")
+        return (nx, trailing_zeros(first(factors)))
+    end
 end
 
 """Read the latest eligible midplane using HDF5 effective-grid metadata.
@@ -647,7 +680,7 @@ function reduce_all(cfg; force::Bool = false)
         if history_available(r)
             reduce_history(r; force = force)
         elseif !isfile(run_cache_path(r))
-            @warn "no history for $r — the 1024³ convergence row will have fewer η points"
+            @warn "no history for $r — the convergence fraction panel needs the paired history cache"
         end
     end
 

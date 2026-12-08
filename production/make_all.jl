@@ -38,10 +38,14 @@ const FIGURE_TABLE = [
     ("survey_history",         cfg -> make_survey_history(; production = cfg.production)),
 ]
 
+# Appendix spectra and emissivity maps have separate native-cache entry points.
+const PAPER_FIGURES = [uppercase(n) for (n, _) in FIGURE_TABLE if
+                       !(n in ("magnetic_spectra", "phase_diagrams", "heating_correlation"))]
+
 """Validate requested product names before reduction begins."""
 function validate_figs(cfg)
     known   = [uppercase(n) for (n, _) in FIGURE_TABLE]
-    wanted  = isempty(cfg.figs) ? known : cfg.figs
+    wanted  = isempty(cfg.figs) ? PAPER_FIGURES : cfg.figs
     unknown = setdiff(wanted, known)
     isempty(unknown) || error("--figs: unknown name(s) $(join(unknown, ", ")).\n" *
                               "Known: $(join([n for (n, _) in FIGURE_TABLE], ", "))")

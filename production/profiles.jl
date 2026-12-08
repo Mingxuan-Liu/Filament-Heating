@@ -40,7 +40,7 @@ function halpha_span!(ax, T0_cgs::Real; label::Bool = false)
     lo, hi = HALPHA_T_WINDOW_K ./ T0_cgs
     vspan!(ax, lo, hi; color = C_HALPHA)
     label && annot!(ax, (_xrel(sqrt(lo * hi)), 0.965), LBL.halpha;
-                    align = (:center, :top), color = OI.purple)
+                    align = (:center, :top), color = C_HALPHA_LABEL)
     return nothing
 end
 
@@ -150,9 +150,9 @@ function draw_ratio_panel!(ax, snaps, method::Symbol, cols, T0_cgs)
     scatter_band!(ax, pt.T, pt.lo, pt.hi)     # dispersion on the total, beneath the curves
     refline_h!(ax, 1.0)                       # heating = cooling: the whole question
 
-    for (q, c, lab) in ((:frac_ohm,  C_OHMIC, LBL.ohm),
-                        (:frac_visc, C_VISC,  LBL.visc),
-                        (:frac_tot,  C_TOTAL, LBL.tot))
+    for (q, c, lab) in ((:frac_ohm,  C_OHMIC, LBL.q_eta),
+                        (:frac_visc, C_VISC,  LBL.q_nu),
+                        (:frac_tot,  C_TOTAL, LBL.q_tot))
         p    = prof(s, method, q)
         x, y = finite_pairs(p.T, p.v)
         lines!(ax, x, y; color = c, linestyle = LS_DATA, label = lab)

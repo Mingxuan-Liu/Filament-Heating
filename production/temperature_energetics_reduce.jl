@@ -265,7 +265,7 @@ function reduce_temperature_energetics_snapshot(run,snap;force=false,batch_block
         "time_eddy"=>snap.t_eddy,"time_cgs"=>snap.t_code*params.units.time_cgs,"T0_K"=>params.temp0_cgs,
         "grid"=>collect(grid.nx),"cell_count"=>cellcount,"min_temperature_K"=>loT,"max_temperature_K"=>hiT,
         "late_start_eddy"=>SAT_T_EDDY,"selection"=>"Four evenly spaced chronological available snapshots at t/t_eddy >= 2; last is primary. Explicit overrides recorded by returned index list.",
-        "late_time_eligible"=>snap.t_eddy>=SAT_T_EDDY,"bin_definition"=>"Current Figure 7 production/reduce.jl:128 bins from log10(T/T0)=-3 to 2; half-open except inclusive final edge; shifted +0.5 primary dex width",
+        "late_time_eligible"=>snap.t_eddy>=SAT_T_EDDY,"bin_definition"=>"Temperature-profile binning in production/reduce.jl:128 bins from log10(T/T0)=-3 to 2; half-open except inclusive final edge; shifted +0.5 primary dex width",
         "cooling_definition"=>"Pure instantaneous n_e n_H Lambda(T); own run's table; clamped log-log interpolant; no second ionization correction; saved cooling field unused",
         "heating_definition"=>"Nominal run amplitude times parameters.jl HEATING_APPLIED_FACTOR times heating_taper; separate from explicit dissipation",
         "source_start_code"=>start,"source_active"=>snap.t_code>start,"nominal_heating_cgs"=>hp.dedt_heat_cgs,

@@ -1,8 +1,6 @@
-# History-derived explicit heating normalized by driving power.
-# Error bars are ±3 temporal sample standard deviations.
-# The second figure compares measured heating along a prescribed diffusivity scaling.
-
-include(joinpath(@__DIR__, "runs.jl"))
+# Explicit dissipation and Hα-window heating fractions from paired time histories.
+include(joinpath(@__DIR__, "cache_io.jl"))
+include(joinpath(@__DIR__, "convergence_fraction_statistics.jl"))
 using Printf
 
 const CONV_CHANNELS = [
@@ -11,7 +9,6 @@ const CONV_CHANNELS = [
     (total = :tot,  halpha = :tot_ha,  label = LBL.dissT, tag = "viscous + Ohmic"),
 ]
 
-# The compact header omits window bounds when the figure uses one column.
 const CONV_REGIONS = [
     (field = :total,  header = "Total box", short = "Total box"),
     (field = :halpha,
@@ -19,30 +16,25 @@ const CONV_REGIONS = [
      short  = L"\mathrm{H}\alpha\ \mathrm{window}"),
 ]
 
-"""Column layout for the convergence grid."""
-const CONV_SLOT = :double
-
-const CONV_LAYOUT = (
-    single = (width = COL_W,  aspect = 0.62, header = :short,  decor_w = 52.0),
-    double = (width = TEXT_W, aspect = 0.45, header = :header, decor_w = 78.0),
-)
-
-"""Resolution-keyed colors, marker shapes, and labels."""
+"""Coarsest run darkest, finest brightest. Colors and marker shapes are keyed by
+resolution in apj_style.jl, so filtering a figure's run list cannot recolor the
+remaining meshes. Marker shapes also distinguish the series in greyscale."""
 function _series(runs)
     styles = [resolution_style(r.N) for r in runs]
     return ([s.color for s in styles], [s.marker for s in styles], [res_label(r.N) for r in runs])
 end
 
-"""Plot one resolution with ±DISS_ERR_NSIGMA temporal standard deviations.
-Drop nonpositive or nonfinite coordinates on logarithmic axes."""
-function _plot_series!(ax, x, y; color, marker, sigma = nothing, ylo = nothing,
+"""One resolution's points with ±`DISS_ERR_NSIGMA`·σ bars, joined by a thin line of the same
+colour. Non-finite or non-positive entries are dropped so a log panel never tries to draw
+them. `positive_y = false` retains physical zero fractions on a linear y axis."""
+function _plot_series!(ax, x, y; color, marker, sigma = nothing, ylo = nothing, positive_y = true,
                        restarted = falses(length(x)))
-    keep = [i for i in eachindex(x, y) if isfinite(x[i]) && isfinite(y[i]) && x[i] > 0 && y[i] > 0]
+    keep = [i for i in eachindex(x, y) if isfinite(x[i]) && isfinite(y[i]) && x[i] > 0 &&
+            (positive_y ? y[i] > 0 : y[i] >= 0)]
     isempty(keep) && return nothing
     xs, ys = Float64.(x[keep]), Float64.(y[keep])
     if sigma !== nothing
         e = DISS_ERR_NSIGMA .* Float64.(sigma[keep])
-        # Clip nonpositive lower error-bar endpoints at the logarithmic frame.
         floor_y = ylo === nothing ? 0.0 : Float64(ylo)
         elo = [min(e[i], max(ys[i] - floor_y, ys[i] * 1e-3)) for i in eachindex(ys)]
         errorbars!(ax, xs, ys, elo, e; color = color, linewidth = LW_MINOR, whiskerwidth = 4)
@@ -57,19 +49,33 @@ function _plot_series!(ax, x, y; color, marker, sigma = nothing, ylo = nothing,
     return nothing
 end
 
-"""Render three heating channels for the whole box and the Hα temperature window."""
+"""Plot the six heating-rate panels and the Hα-window fraction. Fraction markers
+are ratios of time-averaged powers; their ±3σ bars are temporal scatter of
+the instantaneous paired ratio. The horizontal line averages the six markers."""
 function make_dissipation_convergence(; runs = CONVERGENCE_RUNS, slot::Symbol = CONV_SLOT,
+                                        fraction_style = CONV_FRACTION_STYLE,
                                         name::AbstractString = "dissipation_convergence")
     slot in keys(CONV_LAYOUT) || error("make_dissipation_convergence: slot must be :single or :double")
     lay = getfield(CONV_LAYOUT, slot)
     cols, marks, labs = _series(runs)
+    fractions = conv_window_high_eta(runs)
+    fraction_stats = Dict{Tuple{Int,Int},NamedTuple}()
+    for p in fractions
+        run = only(filter(r -> r.N == p.N, runs))
+        run_name = conv_fraction_run_name(p)
+        isfile(run_cache_path(run_name)) || error(
+            "Missing paired history cache for $run_name. Transfer its run.h5 or use " *
+            "production/reduce.jl's reduce_history(\"$run_name\"); no snapshots are needed.")
+        rc = run_cache(run_name)
+        fraction_stats[(p.N, p.index)] = cached_conv_fraction_statistics(run, p; rc = rc)
+    end
     fake = String[]                       # series whose error bars are the stand-in
     nrow, ncol = length(CONV_CHANNELS), length(CONV_REGIONS)
 
     with_theme(APJ_THEME) do
         pw = (lay.width - lay.decor_w) / ncol
         ph = lay.aspect * pw
-        fig = apj_figure(slot; height = nrow * ph + 92)
+        fig = apj_figure(slot; height = (nrow + 1) * ph + 92)
         gl  = fig[1, 1] = GridLayout()
 
         axs = Matrix{Axis}(undef, nrow, ncol)
@@ -112,17 +118,38 @@ function make_dissipation_convergence(; runs = CONVERGENCE_RUNS, slot::Symbol = 
                   padding = (0, 0, 2, 0))
         end
 
+        chi_ax = Axis(gl[nrow + 2, 1:ncol]; width = pw, height = ph, halign = :center,
+                      xlabel = LBL.eta, ylabel = LBL.chi_ha, logx()...,
+                      yticks = lin_ticks(fraction_style.ticks),
+                      yminorticks = fraction_style.minor_ticks)
+        refline_h!(chi_ax, mean(p.chi for p in fractions))
+        for p in fractions
+            style = resolution_style(p.N)
+            e = DISS_ERR_NSIGMA * fraction_stats[(p.N, p.index)].sigma_instantaneous
+            fraction_style.limits[1] <= p.chi - e <= p.chi + e <= fraction_style.limits[2] ||
+                error("N=$(p.N) χ scatter extends outside the selected y limits; use a wider fraction_style.")
+            errorbars!(chi_ax, [p.eta], [p.chi], [e]; color = style.color,
+                       linewidth = LW_MINOR, whiskerwidth = 4)
+            scatter!(chi_ax, [p.eta], [p.chi]; conv_marker_style(style.color, p.restarted)...,
+                     marker = style.marker, markersize = MARKER_SZ)
+        end
+        xlims!(chi_ax, LIMITS.eta...); ylims!(chi_ax, fraction_style.limits...)
+        chi_ax.xticks = decade_ticks(LIMITS.eta; pad = 0.15)
+        linkxaxes!(axs[:, 1]..., chi_ax)
+        annot!(chi_ax, fraction_style.label_position, L"\eta\gtrsim5\eta_{\mathrm{ref}}";
+               align = fraction_style.label_align)
+
         elems = [[LineElement(color = cols[k], linewidth = LW_THIN),
                   MarkerElement(; conv_marker_style(cols[k], all(conv_restarted(runs[k])))...,
                                 marker = marks[k], markersize = MARKER_SZ)]
                  for k in eachindex(runs)]
-        # Filled/hollow markers distinguish fresh and restarted runs.
-        Legend(gl[nrow + 2, 1:ncol], elems, labs;
+        Legend(gl[nrow + 3, 1:ncol], elems, labs;
                orientation = :horizontal, nbanks = 1, colgap = slot === :single ? 6 : 10)
 
-        align_ylabels!(vec(axs))
+        align_ylabels!(vcat(vec(axs), [chi_ax]))
         colgap!(gl, COL_GAP); rowgap!(gl, ROW_GAP)
-        fit_width!(fig, vec(axs), lay.width)
+        rowgap!(gl, nrow + 1, fraction_style.top_gap)
+        fit_width!(fig, vcat(vec(axs), [chi_ax]), lay.width)
         isempty(fake) ||
             @warn "dissipation_convergence: error bars are PLACEHOLDERS " *
                   "($(round(Int, 100 * PLACEHOLDER_REL_SIGMA)) % of each value, drawn at " *
@@ -132,26 +159,61 @@ function make_dissipation_convergence(; runs = CONVERGENCE_RUNS, slot::Symbol = 
     end
 end
 
-# Resolution guide with a fixed 4/3 exponent; it is not a fitted convergence law.
-
-"""Reference coefficient and resolution for the prescribed diffusivity sequence."""
 const NUMERICS_ANCHOR = (N = 256, eta = 1.0e-3)
 
-"""Fixed exponent in eta proportional to (Delta x/L)^p."""
 const NUMERICS_EXPONENT = 4 / 3
 
-"""Author-read spectral-departure thresholds at 128³ and 256³.
-These sparse estimates are heuristic brackets, not calibrated diffusivities."""
 const ETA_NUM_ESTIMATES = [(N = 128, eta = 3.0e-4), (N = 256, eta = 1.0e-4)]
 
-"""Use an actual run within this logarithmic coefficient tolerance; otherwise interpolate."""
 const RUN_SNAP_DEX = 0.03
 
-"""Scale eta from resolution N0 to N using the fixed NUMERICS_EXPONENT."""
 eta_scaled(eta0::Real, N0::Real, N) = @. eta0 * (N0 / N)^NUMERICS_EXPONENT
 
-"""Fit only the logarithmic normalization of the fixed-slope numerical-diffusivity guide.
-Return residuals and the unconstrained two-point slope for comparison."""
+"""The five measured 128³–2048³ points near 5η_ref, with χ formed from the same
+time-averaged powers used in the third row. The target uses the paper's existing
+reference scaling. Require exactly one actual run within `RUN_SNAP_DEX` for each
+resolution; do not interpolate or fall back to its largest resistivity."""
+function conv_window_sequence(runs = CONVERGENCE_RUNS)
+    return map((128, 256, 512, 1024, 2048)) do N
+        matches = findall(r -> r.N == N, runs)
+        length(matches) == 1 || error("Expected exactly one convergence series for N=$N")
+        run = runs[only(matches)]
+        eta_target = eta_scaled(5 * NUMERICS_ANCHOR.eta, NUMERICS_ANCHOR.N, N)
+        candidates = findall(e -> isfinite(e) && e > 0 &&
+                                 abs(log10(e / eta_target)) <= RUN_SNAP_DEX, run.eta)
+        length(candidates) == 1 ||
+            error("Expected exactly one measured N=$N run near 5η_ref=$eta_target")
+        i = only(candidates)
+        return (N = N, index = i, eta_target = eta_target, eta = Float64(run.eta[i]),
+                chi = conv_window_fraction(run)[i], restarted = conv_restarted(run)[i])
+    end
+end
+
+"""Every measured point at or above each resolution's sampled ~5η_ref member.
+Use the same 0.03-dex reference matching as the paper's sequence, so the rounded
+2048³ coefficient (3e-4 versus an analytic target 3.125e-4) remains included.
+This is a coefficient-based selection, independent of the measured heating."""
+function conv_window_high_eta(runs = CONVERGENCE_RUNS)
+    points = NamedTuple[]
+    for anchor in conv_window_sequence(runs)
+        run = only(filter(r -> r.N == anchor.N, runs))
+        fractions = conv_window_fraction(run)
+        restart = conv_restarted(run)
+        selected = findall(e -> isfinite(e) && e >= anchor.eta, run.eta)
+        for i in sort(selected; by = i -> run.eta[i])
+            push!(points, (N = run.N, index = i, eta_target = anchor.eta_target,
+                           eta = Float64(run.eta[i]), chi = fractions[i],
+                           restarted = restart[i]))
+        end
+    end
+    return points
+end
+
+"""The η_num ∝ N^{-4/3} track through the per-resolution estimates, with the slope FIXED at
+`NUMERICS_EXPONENT` and only the prefactor fitted (least squares in log space, i.e. the
+log-mean). A line of the theoretical slope cannot pass exactly through two independent
+estimates, so neither lies on it; `resid_dex` says by how much, and `p_two_point` is the
+slope the two estimates would imply on their own — reported, not drawn."""
 function eta_num_fit(est = ETA_NUM_ESTIMATES)
     p    = NUMERICS_EXPONENT
     logA = sum(log10(e.eta) + p * log10(e.N) for e in est) / length(est)
@@ -161,9 +223,7 @@ function eta_num_fit(est = ETA_NUM_ESTIMATES)
     return (A = 10.0^logA, resid_dex = resid, p_two_point = p2)
 end
 
-"""Return injection-normalized heating and temporal standard deviation near eta.
-Use a nearby measured run or interpolate in log space within the scan; do not extrapolate.
-Interpolated uncertainty combines endpoint scatter in quadrature."""
+"""That resolution's Q_tot/Ėinj (and its 1σ) at resistivity `eta`."""
 function tot_at(run, eta::Real)
     x, y = Float64.(run.eta), Float64.(run.tot)
     sd, _ = conv_sigma(run, :tot)
@@ -184,14 +244,13 @@ end
 
 """Resolutions with a measured or interpolable point near the fixed equivalence track.
 The lone 2048³ η=3e-4 measurement is far from its predicted η=6.25e-5, so
-it is omitted from both panels, including the scan points and axis ticks.
-"""
+it is omitted from BOTH panels, including the faint scan points and axis ticks."""
 function numerical_dissipation_runs(runs = CONVERGENCE_RUNS)
     return [r for r in runs if tot_at(r, eta_scaled(NUMERICS_ANCHOR.eta,
                     NUMERICS_ANCHOR.N, r.N)).mode !== :missing]
 end
 
-"""Render the prescribed resolution scaling and the measured heating along it."""
+"""Plot the reference coefficient scaling and the explicit heating at that scaling."""
 function make_numerical_dissipation(; runs = numerical_dissipation_runs())
     cols, marks, _ = _series(runs)
     N0, e0 = NUMERICS_ANCHOR.N, NUMERICS_ANCHOR.eta
@@ -233,7 +292,6 @@ function make_numerical_dissipation(; runs = numerical_dissipation_runs())
 
         Ngrid = 10.0 .^ range(log10(LIMITS.res[1]), log10(LIMITS.res[2]); length = 128)
 
-        # Heuristic spectral-departure estimates and their fixed-slope guide.
         refcurve!(ax_eta, Ngrid, fitn.A .* Ngrid .^ (-NUMERICS_EXPONENT))
         scatter!(ax_eta, Float64[e.N for e in ETA_NUM_ESTIMATES], Float64[e.eta for e in ETA_NUM_ESTIMATES];
                  color = :transparent, marker = :star5, markersize = MARKER_SZ + 2,
@@ -250,7 +308,6 @@ function make_numerical_dissipation(; runs = numerical_dissipation_runs())
                          marker = :circle, markersize = MARKER_SZ - 2.5)
             end
         end
-        # Measured points retain their fresh/restart marker fill.
         for p in pred
             miss = p.mode === :missing
             scatter!(ax_eta, [Float64(p.N)], [miss ? p.eta_pred : p.eta_used];
@@ -259,7 +316,6 @@ function make_numerical_dissipation(; runs = numerical_dissipation_runs())
         end
         annot!(ax_eta, (0.97, 0.95), LBL.eta_track; align = (:right, :top))
 
-        # Compare measured heating with the anchor value, not unity.
         have = [p for p in pred if p.mode !== :missing]
         anchor_tot = first(p.tot for p in have if p.N == N0)
         refline_h!(ax_q, anchor_tot)

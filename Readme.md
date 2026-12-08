@@ -2,9 +2,10 @@
 
 [![Volume rendering of temperature, magnetic field strength, and Ohmic heating in the 2048³ simulation](media/2048_eta3e-4/filament_cover_2048_ohmic.png)](media/README.md)
 
-This repository accompanies our paper **Current Sheets and Dissipative Heating
-of Cold Gas in Multiphase Plasmas**. We use Athena++ simulations of radiatively
-cooling, magnetized turbulence to study how Ohmic and viscous dissipation heat
+This repository accompanies our paper **Preferential Dissipative Heating of Cold
+Gas in Magnetized Multiphase Turbulence**, by Mingxuan Liu, Mateusz Ruszkowski,
+Drummond B. Fielding, Philipp Kempski, and Luca Comisso. We use Athena++ simulations
+of radiatively cooling, magnetized turbulence to study how Ohmic and viscous dissipation heat
 gas at different temperatures. The code here produces the figures and numerical
 measurements in the paper, as well as the synthetic emission and volume
 visualizations shown below.
@@ -27,12 +28,12 @@ The tests use small synthetic datasets. Figures are drawn with CairoMakie using
 the fonts in `fonts/`. The optional PDF checks use Poppler (`pdfinfo`, `pdffonts`)
 and Python with Pillow.
 
-To try the plotting code immediately, draw the two convergence figures from
+To try the plotting code immediately, draw the numerical-dissipation figure from
 the measurements stored in `production/runs.jl`:
 
 ```sh
 julia --startup-file=no --project=. production/make_all.jl \
-  --stage plot --production --figs dissipation_convergence,numerical_dissipation
+  --stage plot --production --figs numerical_dissipation
 ```
 
 The PDFs will appear in `../Paper/figures/`, with PNG previews in
@@ -76,7 +77,8 @@ call these files caches, and store them in `production/cache/`. The plotting
 scripts then read these caches to make the figures. This lets you redraw a
 figure without reading the full three-dimensional simulation again.
 
-For a complete analysis, first check the input files and estimated memory use:
+For the maps, profiles, and heating budgets, first check the input files and
+estimated memory use:
 
 ```sh
 julia --startup-file=no --project=. production/make_all.jl \
@@ -97,43 +99,42 @@ julia --startup-file=no --project=. production/make_all.jl \
   --stage plot --production
 ```
 
-Use `--figs` to select a plot from the table below, or a comma-separated list of
-plots. For example, `--figs profiles_volume` draws the volume-weighted profiles.
+Use `--figs` to select a plot from the standard workflow, or a comma-separated
+list of plots. For example, `--figs profiles_volume` draws the volume-weighted
+profiles.
 Add `--force` to a reduction command when you want to recompute an existing cache.
+The combined spectra and emissivity slice have separate entry points described
+in the [production guide](production/README.md).
 
 | Paper figure | Quantity shown | Plot name |
 |---|---|---|
 | 1 | Cooling curve and thermal equilibria | `cooling_equilibria` |
 | 2 | Snapshot maps | `snapshot_maps` |
 | 3 | Volume-weighted temperature profiles | `profiles_volume` |
-| 4 | Magnetic power spectra | `magnetic_spectra` |
-| 5 | Numerical dissipation | `numerical_dissipation` |
-| 6 | Dissipation convergence | `dissipation_convergence` |
-| 7 | Volume-weighted heating and cooling | `heating_cooling_volume` |
-| 8, Appendix A | Evolution of the simulation survey | `survey_history` |
-| 9, Appendix B | Mass-weighted temperature profiles | `profiles_mass` |
-| 10, Appendix B | Mass-weighted heating and cooling | `heating_cooling_mass` |
-| 11, Appendix C | Temperature-resolved energetics | Separate command below |
-| 12, Appendix D | Phase diagrams | `phase_diagrams` |
+| 4 | Explicit and numerical dissipation versus resolution | `numerical_dissipation` |
+| 5 | Dissipation convergence and the heating fraction in 8000–30000 K gas | `dissipation_convergence` |
+| 6 | Volume-weighted heating and cooling | `heating_cooling_volume` |
+| 7, Appendix A | Magnetic spectra for the 512³ survey and resolution comparison | `magnetic_spectra_combined` (separate entry point) |
+| 8, Appendix B | Global energy balance in the 512³ survey | `survey_history` |
+| 9, Appendix C | Mass-weighted temperature profiles | `profiles_mass` |
+| 10, Appendix C | Mass-weighted heating and cooling | `heating_cooling_mass` |
+| 11, Appendix D | Intrinsic Hα and soft-X-ray emissivity slice | `emissivity_midplane` (separate entry point) |
 
 `--production` selects the runs used in the paper. Most single-run figures use
-`1024_eta8e-4`, while the snapshot maps use `2048_eta3e-4`. The spectra and history
-survey use the nine 512³ runs listed in `production/runs.jl`. The full plotting
-command also draws the supplementary `heating_correlation.pdf` diagnostic.
+`1024_eta8e-4`, whose final snapshot is `out2.00050` at code time `5.0`.
+Figures 2 and 11 use `2048_eta3e-4.out2.00056` at code time `5.260000228881836`.
+The survey panels use the nine 512³ runs listed in `production/runs.jl`.
+Figure 7 also compares five resolutions, from 128³ to 2048³, near
+$\eta=\nu\simeq5\eta_{\rm ref}$.
 
-Figure 11 has a separate entry point that processes the latest saved state of
-the fiducial run:
-
-```sh
-julia --startup-file=no --project=. -t auto production/temperature_energetics_latest.jl \
-  --run 1024_eta8e-4 --expected-grid 1024 --preflight-only
-julia --startup-file=no --project=. -t auto production/temperature_energetics_latest.jl \
-  --run 1024_eta8e-4 --expected-grid 1024
-```
-
-For the paper, this state is snapshot `00050` at code time `5.0`. The output is
-`temperature_resolved_energetics.pdf`. This calculation also saves phase
-fractions and powers integrated within temperature bins alongside its cache.
+Figure 5 includes the fraction of dissipative heating deposited in gas between
+8000 and 30000 K. Its values use matched time averages of the heating in this
+temperature range and in the whole domain. The central values come from
+`production/runs.jl`; the error bars use paired heating histories in the six
+runs' `run.h5` caches. Figure 7 uses magnetic energy per unit wavenumber,
+obtained by dividing each shell's energy density by its linear wavenumber width.
+Figure 11 shows a native central slice one cell (3.9 pc) thick, with both emission
+bands displayed on the same logarithmic scale.
 
 ## Finding your way through the code
 
@@ -170,8 +171,9 @@ volume images and movies. Rendering uses ParaView's `pvbatch` with NumPy, Pillow
 and Matplotlib; movie encoding uses ffmpeg. The [rendering guide](media/README.md)
 gives the commands for the still images, evolution movie, and interactive viewer.
 
-The shared movie shows the `1024_eta8e-4` evolution. The viewer uses a 128³
-display grid averaged from the native 2048³ `2048_eta3e-4` snapshot `00056`.
+The shared 24-second movie shows the `1024_eta8e-4` evolution followed by a
+rotation through the final state. The viewer uses a 512³ display grid averaged
+from the native 2048³ `2048_eta3e-4` snapshot `00056`.
 You can explore it immediately by starting a local web server:
 
 ```sh

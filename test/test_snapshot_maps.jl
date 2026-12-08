@@ -97,6 +97,31 @@ end
     @test rc.snaps.index == [1] # Latest time, despite its smaller filename index.
     @test rc.attr["nx1"] == 8
     @test rc.attr["root_nx1"] == 4
+    # A history-only refresh keeps the verified refined grid, with or without raw snapshots.
+    reduce_history(run_name; force=true)
+    @test run_cache(run_name).attr["nx1"] == 8
+    @test run_cache(run_name).snaps.index == [1]
+    raw_backup = mktempdir()
+    for path in (old_path, new_path)
+        mv(path, joinpath(raw_backup, basename(path)))
+    end
+    try
+        reduce_history(run_name; force=true)
+        @test run_cache(run_name).attr["nx1"] == 8
+        @test run_cache(run_name).attr["root_nx1"] == 4
+        prior_cache = joinpath(raw_backup, "run.h5")
+        mv(run_cache_path(run_name), prior_cache)
+        try
+            @test history_effective_grid(run_name, run_params(run_name)) == ((4, 4, 4), 0)
+        finally
+            mv(prior_cache, run_cache_path(run_name))
+        end
+    finally
+        for path in (old_path, new_path)
+            mv(joinpath(raw_backup, basename(path)), path)
+        end
+    end
+
     s = last_snapshot_cache(run_name)
     @test s.attr["k_mid"] == 4
     @test size(s.slices.ohm) == (8,8)

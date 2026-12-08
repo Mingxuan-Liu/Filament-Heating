@@ -139,6 +139,29 @@ const CONVERGENCE_RUNS = [
 # Fresh/restart status is recorded per run, independently of resolution.
 conv_restarted(run) = hasproperty(run, :restarted) ? run.restarted : falses(length(run.eta))
 
+
+"""Fraction of matched time-averaged total heating deposited in the Hα window."""
+function conv_window_fraction(run)
+    n = length(run.eta)
+    length(run.tot) == length(run.tot_ha) == n ||
+        throw(DimensionMismatch("convergence η, total, and Hα-window arrays must have equal lengths"))
+    if hasproperty(run, :restarted)
+        length(run.restarted) == n ||
+            throw(DimensionMismatch("restart provenance must match the convergence points"))
+    end
+    chi = Vector{Float64}(undef, n)
+    for i in eachindex(run.eta, run.tot, run.tot_ha)
+        total, window = Float64(run.tot[i]), Float64(run.tot_ha[i])
+        isfinite(total) && total > 0 ||
+            throw(DomainError(total, "χ_win requires finite, positive total heating at point $i"))
+        fraction = window / total
+        isfinite(fraction) && 0 <= fraction <= 1 ||
+            throw(DomainError(fraction, "χ_win must be a finite fraction in [0, 1] at point $i"))
+        chi[i] = fraction
+    end
+    return chi
+end
+
 """Check that channel means sum to each total within transcription precision."""
 function check_convergence_table(runs = CONVERGENCE_RUNS; tol = 2.5e-4)
     for run in runs, (o, v, t) in ((:ohm, :visc, :tot), (:ohm_ha, :visc_ha, :tot_ha))
@@ -180,9 +203,10 @@ const SPECTRA_RUNS = ["512_eta3e-3", "512_eta2e-3", "512_eta1.5e-3", "512_eta1e-
 const HISTORY_RUNS = ["512_ideal", "512_eta1e-4", "512_eta3e-4", "512_eta4e-4", "512_eta6e-4",
                       "512_eta1e-3", "512_eta1.5e-3", "512_eta2e-3", "512_eta3e-3"]
 
-"""Additional 1024³ restart histories used to remeasure convergence rows.
+"""Additional histories used by the convergence table and Hα fraction scatter.
 Missing supplementary histories warn, including in production mode."""
-const CONV_HISTORY_RUNS = ["1024_eta1.6e-4", "1024_eta3e-4"]
+const CONV_HISTORY_RUNS = ["128_eta1.3e-2", "256_eta5e-3",
+                           "1024_eta1.6e-4", "1024_eta3e-4"]
 
 """Find 512³ ideal/diffusivity directories outside the configured history survey."""
 function unlisted_history_runs()
@@ -317,7 +341,7 @@ const CACHE_SCHEMA_VERSION = 1
     --production    use PRODUCTION_RUN, and turn every "skip with a warning"
                     into an error
     --stage S       preflight | reduce | plot | all               (default: all)
-    --figs NAME,... restrict to these figures by NAME (default: every figure);
+    --figs NAME,... restrict to these figures by NAME (default: standard paper figures);
                     names are the PDF basenames, e.g. profiles_volume
     --force         re-reduce even when a complete cache file already exists
     --slices-only   reduce ONLY the mid-plane slices (see --help)

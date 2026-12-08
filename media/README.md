@@ -9,9 +9,14 @@ simulation outputs. Run commands from the repository root.
 
 | Product | Simulation and snapshot | Display |
 |---|---|---|
-| [Evolution movie](1024_eta8e-4/evolution.mp4) | `1024_eta8e-4`, `out2.00000` through `out2.00050` | Native 1024³ rendering, 2880 × 2160 pixels, 30 seconds at 30 frames/s |
+| [Evolution movie](1024_eta8e-4/evolution.mp4) | `1024_eta8e-4`, `out2.00000` through `out2.00050` | Native 1024³ rendering, 2880 × 2160 pixels, 24 seconds (720 frames at 30 frames/s) |
 | [Four-field image](2048_eta3e-4/four_fields.png) | `2048_eta3e-4`, `out2.00056` | Native 2048³ rendering |
-| [Interactive viewer](2048_eta3e-4/interactive/) | `2048_eta3e-4`, `out2.00056` | 128³ display cells averaged from the native 2048³ grid |
+| [Interactive viewer](2048_eta3e-4/interactive/) | `2048_eta3e-4`, `out2.00056` | 512³ display cells averaged from the native 2048³ grid, with four native cells per display cell along each axis |
+
+The shared movie follows temperature evolution from a fixed camera for the first
+12 seconds, then orbits the final snapshot through the four fields for 12 seconds.
+Its temporal transitions blend rendered images. The rendering settings and frame
+sequence are recorded in `render.json` and `movie_timeline.json` beside the MP4.
 
 Download the MP4 and open it in a video player. To use the interactive viewer,
 start a local web server:
@@ -49,7 +54,8 @@ and per-worker memory estimates before reading the volume.
 ## Generate the still images and viewer
 
 The shared image and viewer use snapshot `2048_eta3e-4.out2.00056.athdf`.
-First create an export plan for that snapshot:
+The example below uses the same native snapshot and builds a smaller 128³ viewer.
+First create an export plan:
 
 ```sh
 STILL_EXPORT=results/volume-2048
@@ -90,12 +96,12 @@ To inspect the new viewer, serve its output directory with `python3 -m http.serv
 as above. For MPI rendering, launch `pvbatch` with the machine's MPI launcher and
 omit `--symmetric`.
 
-## Generate the evolution movie
+## Render a movie from the same snapshots
 
 The shared movie uses the 51 `out2` snapshots from `1024_eta8e-4.out2.00000.athdf`
 through `1024_eta8e-4.out2.00050.athdf`. The sequence exporter selects all `out2`
-snapshots in the run directory and sorts them by their saved HDF5 time. Use that
-snapshot set to reproduce the shared movie.
+snapshots in the run directory and sorts them by their saved HDF5 time. The example
+below uses the bundled continuous-rotation renderer with this snapshot set.
 
 ```sh
 MOVIE_EXPORT=results/volume-1024-sequence
@@ -108,7 +114,7 @@ julia --startup-file=no --project=. visualization/export_sequence.jl \
 ```
 
 `--no-web` skips the browser-grid calculation for the movie. Render and encode
-900 frames at 30 frames/s:
+900 frames at 30 frames/s for a 30-second movie:
 
 ```sh
 pvbatch render_steady_state.py --export "$MOVIE_EXPORT" \
@@ -117,7 +123,7 @@ pvbatch render_steady_state.py --export "$MOVIE_EXPORT" \
 ```
 
 This writes `evolution.mp4`. Passing a single-snapshot export instead produces
-`turntable.mp4`. The movie rotates the volume and cycles through density,
+`turntable.mp4`. This example rotates the volume throughout the sequence and cycles through density,
 temperature, plasma beta, and Hα. Transitions between saved states blend rendered
 images; the field values themselves are not interpolated in time.
 
@@ -151,6 +157,6 @@ are held at their 10⁴ K values below that temperature. The images show intrins
 emission before extinction, radiative transfer, or instrumental effects.
 
 The native rendering samples the simulation cells. The browser viewer displays
-volume averages of the linear fields on a 128³ grid, then applies the logarithmic
+volume averages of the linear fields on the selected display grid, then applies the logarithmic
 color scale. Opacity controls how much of the volume is visible; it does not
 measure a physical filament width.

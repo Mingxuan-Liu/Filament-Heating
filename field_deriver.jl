@@ -605,7 +605,7 @@ Compute the isotropic (shell-summed) turbulent energy power spectrum from 3D Ath
 # References
 - Fielding, Ripperda & Philippov (2023).
 """
-function turb_spectrum(params, athdf_data::Dict, energy::Symbol)
+function turb_spectrum(params, athdf_data::Dict, energy::Symbol; return_edges::Bool = false)
 
     # Extract grid parameters
     # CELL COUNTS come from the DATA; the BOX comes from the athinput. Refining a restart
@@ -625,6 +625,7 @@ function turb_spectrum(params, athdf_data::Dict, energy::Symbol)
     end
     Lx1, Lx2, Lx3 = params.Lx1, params.Lx2, params.Lx3  # Physical domain length along each axis (code units)
     N = nx1 * nx2 * nx3                                 # Total number of grid cells (used for DFT normalization)
+    N_squared = fourier_cell_count_squared(N)
 
     # Build the wavenumber magnitude grid K(i,j,k) = |k̂| (rfft half-grid)
     # We use a REAL FFT (rfft): for a real field the spectrum is Hermitian,
@@ -667,7 +668,7 @@ function turb_spectrum(params, athdf_data::Dict, energy::Symbol)
         energy_hat = zeros(Float64, size(K))
         for comp in ("vel1", "vel2", "vel3")
             comp_hat = pfft * Float64.(athdf_data[comp])
-            @. energy_hat += 0.5 * abs2(comp_hat) / N^2
+            @. energy_hat += 0.5 * abs2(comp_hat) / N_squared
             comp_hat = nothing                    # free before the next transform
         end
 
@@ -676,7 +677,7 @@ function turb_spectrum(params, athdf_data::Dict, energy::Symbol)
         energy_hat = zeros(Float64, size(K))
         for comp in ("Bcc1", "Bcc2", "Bcc3")
             comp_hat = pfft * Float64.(athdf_data[comp])
-            @. energy_hat += 0.5 * abs2(comp_hat) / N^2
+            @. energy_hat += 0.5 * abs2(comp_hat) / N_squared
             comp_hat = nothing
         end
 
@@ -687,7 +688,7 @@ function turb_spectrum(params, athdf_data::Dict, energy::Symbol)
         # Subtract the volume-averaged mean so the spectrum captures only fluctuations.
         δe = e_int .- (sum(e_int) / N)
         δe_hat = pfft * δe
-        energy_hat = @. 0.5 * abs2(δe_hat) / N^2
+        energy_hat = @. 0.5 * abs2(δe_hat) / N_squared
 
     # Temperature fluctuation: T(k) = (1/2)|δT̂|² / N²
     elseif energy == :temperature
@@ -696,7 +697,7 @@ function turb_spectrum(params, athdf_data::Dict, energy::Symbol)
         # Subtract the volume-averaged mean so the spectrum captures only fluctuations.
         δT = T .- (sum(T) / N)
         δT_hat = pfft * δT
-        energy_hat = @. 0.5 * abs2(δT_hat) / N^2
+        energy_hat = @. 0.5 * abs2(δT_hat) / N_squared
 
     else
         error("Unknown energy type :$energy. Supported: :kinetic, :magnetic, :internal, :temperature.")
@@ -753,7 +754,7 @@ function turb_spectrum(params, athdf_data::Dict, energy::Symbol)
         end
     end
 
-    return wave_numbers, energy_spectrum
+    return return_edges ? (wave_numbers, energy_spectrum, k_bins) : (wave_numbers, energy_spectrum)
 end
 
 """
@@ -3637,4 +3638,13 @@ function cube_halpha_luminosity(params, athdf_data, jHa_of_nH;
             n_cells = n_sel, V_window = n_sel * dV_cgs,
             nH_min = nH_min, nH_max = nH_max,
             frac_clamped = L > 0 ? Lclamp / L : NaN)
+end
+
+# A 2048³ real grid contains 2^33 cells. Squaring this in Int64 wraps to zero.
+fourier_cell_count_squared(N::Integer) = Float64(N)^2
+
+function turbulence_shell_edges(k_min, k_max)
+    k_max_safe = k_max * 1.00001
+    num_bins = max(1, ceil(Int, 4 * log10(k_max_safe / k_min)))
+    return 10 .^ range(log10(k_min), log10(k_max_safe); length=num_bins+1)
 end

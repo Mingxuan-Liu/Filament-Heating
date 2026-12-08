@@ -59,6 +59,64 @@ function athdf_grid(filename::String)
     end
 end
 
+"""Validate geometry and field layout before reading any primitive arrays."""
+function native_uniform_grid(f, path, p, requested_fields)
+    String(read_attribute(f, "Coordinates")) == "cartesian" || error("Expected a Cartesian grid")
+    level = _athdf_level(f, path)  # Refuses mixed refinement levels.
+    root = Tuple(Int.(read_attribute(f, "RootGridSize")))
+    root == (p.nx1, p.nx2, p.nx3) || error("Deck and snapshot root dimensions disagree")
+    nx = root .* (2^level)
+    mb = Tuple(Int.(read_attribute(f, "MeshBlockSize")))
+    all(>(1), nx) && all(>(0), mb) && all(iszero, nx .% mb) || error("Invalid meshblock tiling")
+    nb = Int(read_attribute(f, "NumMeshBlocks"))
+    counts = nx .÷ mb
+    loc = Int.(read(f, "LogicalLocations"))
+    nb == prod(counts) && size(loc) == (3, nb) || error("Incomplete meshblock coverage")
+    all(d -> all(v -> 0 <= v < counts[d], loc[d,:]), 1:3) &&
+        length(Set(Tuple(loc[:,b]) for b in 1:nb)) == nb || error("Missing or duplicate meshblock positions")
+
+    lower = (p.x1min, p.x2min, p.x3min)
+    upper = (p.x1max, p.x2max, p.x3max)
+    spacing = (upper .- lower) ./ nx
+    all(x -> isfinite(x) && x > 0, spacing) || error("Invalid deck bounds or spacing")
+    for d in 1:3
+        faces = read(f, "x$(d)f")
+        size(faces) == (mb[d]+1, nb) || error("Invalid x$(d) face dimensions")
+        tol = min(1e-3 * spacing[d], 8eps(eltype(faces)) * max(abs(lower[d]), abs(upper[d]), spacing[d]))
+        for b in 1:nb, i in 0:mb[d]
+            expected = lower[d] + (loc[d,b]*mb[d]+i) * spacing[d]
+            abs(faces[i+1,b] - expected) <= tol || error("Nonuniform or inconsistent x$(d) faces")
+        end
+    end
+
+    datasets = String.(read_attribute(f, "DatasetNames"))
+    nvars = Int.(read_attribute(f, "NumVariables"))
+    names = String.(read_attribute(f, "VariableNames"))
+    length(datasets) == length(nvars) && sum(nvars) == length(names) &&
+        allunique(names) || error("Ambiguous Athena field metadata")
+    fields = Dict{String,Tuple{String,Int}}()
+    offset = 0
+    for (ds, n) in zip(datasets, nvars)
+        for j in 1:n
+            name = names[offset+j]
+            name in requested_fields && (fields[name] = (ds,j))
+        end
+        offset += n
+    end
+    all(k -> haskey(fields,k), requested_fields) || error("Snapshot requires fields $(join(requested_fields, ", "))")
+    for (ds, _) in values(fields)
+        data = f[ds]
+        try
+            n = nvars[only(findall(==(ds),datasets))]
+            size(data) == (mb...,nb,n) || error("Unexpected dataset dimensions in $ds")
+        finally
+            close(data)
+        end
+    end
+    return (; nx, mb, nb, level, loc, lower, spacing, fields)
+end
+
+
 """
     read_hdf5(filename::String)
 
