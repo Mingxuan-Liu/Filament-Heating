@@ -2,8 +2,8 @@
 
 [![Volume rendering of temperature, magnetic field strength, and Ohmic heating in the 2048³ simulation](media/2048_eta3e-4/filament_cover_2048_ohmic.png)](media/README.md)
 
-This repository accompanies our paper **Preferential Dissipative Heating of Cold
-Gas in Magnetized Multiphase Turbulence**, by Mingxuan Liu, Mateusz Ruszkowski,
+This repository accompanies our paper **[Preferential Dissipative Heating of Cold
+Gas in Magnetized Multiphase Turbulence](https://arxiv.org/abs/2612.12172)**, by Mingxuan Liu, Mateusz Ruszkowski,
 Drummond B. Fielding, Philipp Kempski, and Luca Comisso. We use Athena++ simulations
 of radiatively cooling, magnetized turbulence to study how Ohmic and viscous dissipation heat
 gas at different temperatures. The code here produces the figures and numerical
